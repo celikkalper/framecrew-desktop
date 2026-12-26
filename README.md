@@ -23,6 +23,25 @@ Opens the [FrameCrew](https://github.com/celikkalper/framecrew) office in a wind
 - The app downloads its new versions by itself. **Update** at the top of the window installs one; otherwise it is installed when you quit the app. The office is updated separately, when you ask. Neither happens while a video renders. If your own changes conflict with an office update, nothing is changed and the files are listed.
 - Uninstalling the app removes its settings, caches and downloaded updates too. Your office folders, with your channels and videos, stay; delete them yourself if you no longer want them.
 
+## Connecting your account
+
+FrameCrew Desktop has no account of its own and no sign-in screen. You sign in inside Claude Code or Antigravity, with your own account, and use your own plan.
+
+**Already signed in on this computer?** There is normally nothing to do: the panel runs the same program and it uses its saved sign-in.
+
+**First time:**
+
+1. Press **Chat** in the top row and choose **Claude Code** or **Antigravity**. If the tool is not installed, the app has a button for its installation page. Install it, then press **Check again**.
+2. Press **New chat**. The tool opens in the panel and asks you to sign in.
+   - **Claude Code** opens your browser. Sign in with your claude.ai account; a paid plan such as Pro or Max is needed. Claude Code also accepts a team account or a Claude Console account, which is billed by use.
+   - **Antigravity** opens your browser. Choose **Continue with Google**, then your plan.
+3. If the browser shows a code, paste it into the panel. If the browser does not open, click the link in the panel; in Claude Code you can also press `c` to copy it.
+4. The tool may ask whether you trust the office folder. Agree only if it is your own office.
+
+To change your Claude account, write `/login` in the chat; to sign out, write `/logout`.
+
+**Your privacy:** you enter your password in the browser, not in this app. The app does not see it, and does not read or store your sign-in details. The tools keep those themselves.
+
 ## Development
 
 `npm install`, then `npm start`. `npm test`, `npm run typecheck`, `npm run installer` (writes to `dist/`).
@@ -48,6 +67,25 @@ A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the insta
 - Ayarlar'dan birden fazla ofis klasörü eklenebilir. Açık olan hepsinin onayları bildirilir.
 - Uygulama yeni sürümünü kendisi indirir. Pencerenin üstündeki **Güncelle** onu kurar; basmazsan uygulamadan çıkınca kurulur. Ofis ayrı, sen isteyince güncellenir. Render sürerken ikisi de yapılmaz. Kendi değişikliklerin ofis güncellemesiyle çakışırsa hiçbir şey değiştirilmez, dosyalar listelenir.
 - Uygulamayı kaldırınca ayarları, önbelleği ve indirdiği güncellemeler de silinir. Kanallarının ve videolarının olduğu ofis klasörleri kalır; istemiyorsan onları kendin sil.
+
+**Hesabını bağlama**
+
+FrameCrew Desktop'ın kendi hesabı ya da giriş ekranı yoktur. Girişi Claude Code'un ya da Antigravity'nin içinde kendi hesabınla yapar, kendi planını kullanırsın.
+
+**Bu bilgisayarda zaten giriş yaptıysan** normalde bir şey yapman gerekmez: panel aynı programı çalıştırır, o da kayıtlı girişini kullanır.
+
+**İlk kez kullanıyorsan:**
+
+1. Üst satırdaki **Sohbet** düğmesine bas, **Claude Code** ya da **Antigravity**'yi seç. Araç kurulu değilse uygulamada kurulum sayfasını açan bir düğme çıkar. Kurduktan sonra **Yeniden denetle**'ye bas.
+2. **Yeni sohbet**'e bas. Araç panelde açılır ve giriş ister.
+   - **Claude Code** tarayıcını açar. claude.ai hesabınla gir; Pro ya da Max gibi ücretli bir plan gerekir. Claude Code ekip hesabını ve kullandıkça ödenen Claude Console hesabını da kabul eder.
+   - **Antigravity** tarayıcını açar. **Google ile devam et**'i, sonra planını seç.
+3. Tarayıcı bir kod gösterirse onu panele yapıştır. Tarayıcı açılmazsa paneldeki bağlantıya tıkla; Claude Code'da `c` tuşuyla bağlantıyı kopyalayabilirsin.
+4. Araç, ofis klasörüne güvenip güvenmediğini sorabilir. Yalnızca kendi ofisinse onayla.
+
+Claude hesabını değiştirmek için sohbete `/login`, çıkış yapmak için `/logout` yaz.
+
+**Gizliliğin:** Parolanı bu uygulamaya değil, tarayıcıya girersin. Uygulama parolanı görmez, giriş bilgilerini okumaz ve saklamaz. Onları araçların kendisi tutar.
 
 ## License
 
