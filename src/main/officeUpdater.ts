@@ -19,6 +19,17 @@ export function versionOf(folder: string): string | null {
   try { return (JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8')) as { version?: string }).version ?? null; } catch { return null; }
 }
 
+const latestRelease = 'https://api.github.com/repos/celikkalper/framecrew/releases/latest';
+/** The newest published office, or null when GitHub cannot be asked. */
+export async function latestOffice(ask: typeof fetch = fetch): Promise<string | null> {
+  try {
+    const response = await ask(latestRelease, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return null;
+    const { tag_name: tag } = await response.json() as { tag_name?: string };
+    return /^v?(\d+\.\d+\.\d+)$/.exec(tag ?? '')?.[1] ?? null;
+  } catch { return null; }
+}
+
 /** The video that renders in this folder now. The render keeps this file as long as it runs. */
 export function renderingIn(folder: string): string | null {
   try {
@@ -30,7 +41,7 @@ export function renderingIn(folder: string): string | null {
 
 /** What the update said to the user, without the chatter of npm and the address: the office opens in this app. */
 export const withoutChatter = (output: string) => output.split(/\r?\n/).map((line) => line.trimEnd())
-  .filter((line) => line.trim() && !/127\.0\.0\.1|npm audit|To address |\d+ \w+ severity/.test(line) && !/^(> |npm |added |removed |changed |up to date|found \d|audited |\d+ packages |\s*run `npm)/i.test(line)).slice(-40).join('\n');
+  .filter((line) => line.trim() && !/^Updating files: |DeprecationWarning|node --trace-/.test(line) && !/127\.0\.0\.1|npm audit|To address |\d+ \w+ severity/.test(line) && !/^(> |npm |added |removed |changed |up to date|found \d|audited |\d+ packages |\s*run `npm)/i.test(line)).slice(-40).join('\n');
 
 /**
  * The office's own update: it stops when a video renders, keeps the user's changes, and on a conflict puts everything back and
@@ -38,5 +49,8 @@ export const withoutChatter = (output: string) => output.split(/\r?\n/).map((lin
  */
 export async function updateOffice(folder: string, onLine: (line: string) => void): Promise<{ ok: boolean; report: string }> {
   const { code, output } = await runNpm('npm run update', { cwd: folder, env: startEnvironment(process.env), onLine });
-  return { ok: code === 0, report: withoutChatter(output) };
+  const report = withoutChatter(output);
+  // Before 1.27.0 the update ended by asking for a step in the chat, which the new version has done by itself.
+  const done = !isOlder(versionOf(folder), '1.27.0');
+  return { ok: code === 0, report: done ? report.replace(/^(Son adım|Last step): .*$/m, '').trim() : report };
 }

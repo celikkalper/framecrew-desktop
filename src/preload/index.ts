@@ -11,6 +11,8 @@ const bridge: DesktopBridge = {
     return () => { ipcRenderer.off('app:state', receive); };
   },
   act: (action, value) => ipcRenderer.invoke('app:act', action, value),
+  getRules: () => ipcRenderer.invoke('rules:get'),
+  saveRules: (change) => ipcRenderer.invoke('rules:save', change),
 };
 
 const chat: ChatBridge = {

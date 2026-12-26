@@ -35,7 +35,7 @@ export function samePath(a: string, b: string): boolean {
   return process.platform === 'win32' ? real(a).toLowerCase() === real(b).toLowerCase() : real(a) === real(b);
 }
 
-const ask = (url: string, init: RequestInit = {}) => fetch(url, { signal: AbortSignal.timeout(3000), ...init });
+export const ask = (url: string, init: RequestInit = {}) => fetch(url, { signal: AbortSignal.timeout(3000), ...init });
 
 /** This folder's office, or null when it is closed, not ready, or another folder's office answers on the address. */
 export async function findOffice(folder: string): Promise<RunningOffice | null> {

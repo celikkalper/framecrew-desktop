@@ -1,5 +1,6 @@
 import type { ChatState } from './chat';
 import type { Point, Theme, TimeOfDay } from './officeBar';
+import type { RuleChange, RulesAnswer } from './rules';
 import type { Lang } from './strings';
 
 export interface Requirements { node: { ok: boolean; version: string | null }; git: { ok: boolean; version: string | null } }
@@ -43,7 +44,7 @@ export interface AppState {
 /** Everything the app's own pages may ask for. The value is checked in the main process. */
 export type Action =
   | 'chooseFolder' | 'installOffice' | 'startOffice' | 'openLog' | 'checkRequirements' | 'getNode' | 'getGit'
-  | 'showFolder' | 'removeFolder' | 'updateOffice' | 'checkAppUpdate' | 'updateApp' | 'setLang' | 'setTheme' | 'openSettings' | 'officesMenu' | 'setOpenAtLogin'
+  | 'showFolder' | 'removeFolder' | 'update' | 'setLang' | 'setTheme' | 'openSettings' | 'officesMenu' | 'setOpenAtLogin'
   | 'closeChat' | 'showChat' | 'newChat' | 'continueChat' | 'checkTools' | 'toolPage' | 'chatWidth' | 'chatFont';
 
 /** The narrow bridge of the app's own pages; the office page gets nothing. */
@@ -51,4 +52,7 @@ export interface DesktopBridge {
   getState(): Promise<AppState>;
   onState(listener: (state: AppState) => void): () => void;
   act(action: Action, value?: string | boolean | number | Point): Promise<void>;
+  /** The rules of the shown office. */
+  getRules(): Promise<RulesAnswer>;
+  saveRules(change: RuleChange): Promise<'saved' | 'failed' | 'cancelled'>;
 }

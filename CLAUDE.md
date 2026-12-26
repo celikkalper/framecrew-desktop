@@ -5,7 +5,7 @@ Electron + TypeScript app that shows the office of a `celikkalper/framecrew` fol
 ## Rules
 
 - Talk to Alper in Turkish. Screen texts are Turkish and English (`src/shared/strings.ts`); names in code and files are English.
-- Never change the `framecrew` repository from here. If the office needs a change, write down what, and Alper has it done in the other chat.
+- Both projects are developed from here (Alper, 27 December 2026): this app, and the office with its agents in `../framecrew`, a clone of `celikkalper/framecrew`. Follow that repository's own `CLAUDE.md` and `CONTRIBUTING.md`. Pull it before every change, because another chat may have worked on it. Each repository gets its own commits; do not copy the office into this one. A push or release of either needs Alper's yes.
 - Never change anything in Alper's own office folders, and never close his running office. Try things on a separate clone.
 - Commits carry Alper's identity. Ask before every release or push of a release; never rewrite pushed commits.
 - No passwords, keys or tokens in any file. The app never reads `~/.channel-office/`.
@@ -20,11 +20,12 @@ Electron + TypeScript app that shows the office of a `celikkalper/framecrew` fol
 ## Code
 
 - `src/main/officeProcess.ts` finds, opens and closes the office; `officeEvents.ts` follows `/live`; `officeConnection.ts` is one folder of the list; `officeWindow.ts` is the main window, a `BaseWindow` with two views (office and chat), and `pages.ts` holds the limits of every page; `index.ts` ties them together.
-- `requirements.ts` and `officeInstaller.ts` set up a new office (`installProgress.ts` knows how far it is), `officeUpdater.ts` runs the office's own `npm run update`, `appUpdater.ts` updates the app from GitHub releases.
+- `requirements.ts` and `officeInstaller.ts` set up a new office (`installProgress.ts` knows how far it is), `officeUpdater.ts` runs the office's own `npm run update` (which from 1.27.0 on also brings the agent files), `update()` in `index.ts` is the one Update button (office first, then app), `appUpdater.ts` updates the app from GitHub releases.
 - `chatTools.ts` finds the two tools and holds their fixed commands, `chatSessions.ts` runs them with node-pty, `ChatScreen.tsx` and `ChatTerminal.tsx` show them with xterm. `window.chat` exists only on the app's own `#chat` page, and the main process checks the sender.
 - `ChatBox.tsx` is the box under the terminal and `chatSend.ts` its rule: Enter is pressed only after the text has appeared in the tool, because an Enter during a question would approve it. The tool's own screen stays; no chat screen of our own for Claude until Anthropic has said that a subscription may be used that way.
 - Below 1024 px the office switches to its phone layout and its top row goes behind "Menü"; the chat panel has its own close button for that.
-- `src/preload/officeBar.ts` puts Chat, Settings, Update and Offices into the top row of the office page and hides the office's language and theme switches (both are in the app's settings). It relies on `header #menu`, the lucide sun and moon icons and the TR/EN toggle group; when `#menu` is missing, the menu bar is shown instead. The page's scripts get no bridge.
+- `RulesSection.tsx` and `officeRules.ts` show the office's `/rules` (1.27.0): built-in rules to read, the user's own to write. The rules and their Turkish and English summaries belong to the office (`setup/rule-summaries.json`): change a summary there whenever an agent file changes.
+- `src/preload/officeBar.ts` puts the app's version before the office's, hides the office's own notice of a new version (`#new-version`), puts Chat, Settings, Update and Offices into the top row of the office page and hides the office's language and theme switches (both are in the app's settings). It relies on `header #menu`, the lucide sun and moon icons and the TR/EN toggle group; when `#menu` is missing, the menu bar is shown instead. The page's scripts get no bridge.
 - The browser is kept closed with `BROWSER=none` (see `startEnvironment`). `--no-browser` is passed too, for when the office supports it.
 - `npm run dev`, `npm start`, `npm test`, `npm run typecheck`, `npm run installer`.
 - A pushed `v*` tag builds a draft release (`.github/workflows/release.yml`). Pushing a tag and publishing the draft both need Alper's yes.

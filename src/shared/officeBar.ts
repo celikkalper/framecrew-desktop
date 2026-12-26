@@ -2,7 +2,10 @@
 export type BarButton = 'chat' | 'settings' | 'update' | 'offices';
 export interface OfficeBar {
   labels: Record<BarButton, string>;
-  /** A new version of the app waits to be installed. */
+  /** This app's version, to stand before the office's own, and the word for an office that shows only a number. */
+  appVersion: string;
+  office: string;
+  /** A new version of the office or the app is there. */
   updateReady: boolean;
   chatOpen: boolean;
   time: TimeOfDay;

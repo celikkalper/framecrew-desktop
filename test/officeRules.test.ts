@@ -1,0 +1,49 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { readRules, saveRules } from '../src/main/officeRules';
+import { latestOffice } from '../src/main/officeUpdater';
+import { isRuleChange } from '../src/shared/rules';
+
+let server: Server | undefined;
+const office = async (status: number, body: unknown, seen: string[] = []) => {
+  server = createServer(async (request, response) => {
+    let sent = '';
+    for await (const part of request) sent += part;
+    seen.push(`${request.method} ${request.url} ${sent}`);
+    response.writeHead(status);
+    response.end(JSON.stringify(body));
+  });
+  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+  return { server: (server.address() as AddressInfo).port, web: 1 };
+};
+afterEach(() => { server?.closeAllConnections(); server?.close(); server = undefined; });
+
+describe('rules of the office', () => {
+  it('are read and changed through the office', async () => {
+    const seen: string[] = [];
+    const ports = await office(200, { limit: 10, items: [] }, seen);
+    expect(await readRules('C:/office', ports)).toEqual({ ok: true, book: { folder: 'C:/office', limit: 10, items: [] } });
+    expect(await saveRules({ folder: 'C:/office', id: 'editor', text: 'Short' }, ports)).toBe(true);
+    expect(seen).toEqual(['GET /rules ', 'POST /rules {"id":"editor","text":"Short"}']);
+  });
+  it('are missing in an older office and while it is closed', async () => {
+    const ports = await office(404, { error: 'Not found' });
+    expect(await readRules('x', ports)).toEqual({ ok: false, problem: 'old' });
+    expect(await saveRules({ folder: 'x', id: 'editor', text: '' }, ports)).toBe(false);
+    server!.close();
+    server!.closeAllConnections();
+    expect(await readRules('x', ports)).toEqual({ ok: false, problem: 'closed' });
+  });
+  it('take only a complete change', () => {
+    expect([{ folder: 'x', id: 'y', text: '' }, { folder: 'x', id: 'y' }, null, 'x'].map(isRuleChange)).toEqual([true, false, false, false]);
+  });
+});
+
+it('knows the newest office, or nothing when GitHub does not answer', async () => {
+  const says = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
+  expect(await latestOffice(says(200, { tag_name: 'v1.27.0' }))).toBe('1.27.0');
+  expect(await latestOffice(says(200, { tag_name: 'nightly' }))).toBeNull();
+  expect(await latestOffice(says(403, {}))).toBeNull();
+  expect(await latestOffice(() => Promise.reject(new Error('offline')))).toBeNull();
+});

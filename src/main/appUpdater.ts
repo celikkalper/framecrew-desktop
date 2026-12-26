@@ -10,6 +10,7 @@ const every = 3 * 60 * 60_000;
 export class AppUpdater {
   state: AppUpdate;
   private timer: NodeJS.Timeout | undefined;
+  private asking: Promise<void> | undefined;
 
   constructor(installed: boolean, private onChange: () => void, private onReady: (version: string) => void) {
     this.state = { status: installed ? 'idle' : 'unavailable' };
@@ -33,8 +34,12 @@ export class AppUpdater {
   stop() { clearInterval(this.timer); }
 
   /** Ends when it is known whether there is a new version; the download then goes on by itself. */
-  async check() {
-    if (['unavailable', 'checking', 'downloading', 'ready'].includes(this.state.status)) return;
+  check(): Promise<void> {
+    this.asking ??= this.ask().finally(() => { this.asking = undefined; });
+    return this.asking;
+  }
+  private async ask() {
+    if (['unavailable', 'downloading', 'ready'].includes(this.state.status)) return;
     this.set({ status: 'checking' });
     try {
       const result = await updater.autoUpdater.checkForUpdates();

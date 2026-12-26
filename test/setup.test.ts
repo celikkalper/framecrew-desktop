@@ -66,6 +66,16 @@ describe('updating the office', () => {
     expect(versionOf(dir)).toBe('1.0.0');
     expect(await updateOffice(dir, () => {})).toEqual({ ok: false, report: 'You changed these files:\n  - apps/render/x.ts\nbrowser none' });
     expect(withoutChatter('> framecrew@1 update\n\nnpm warn x\n3 moderate severity vulnerabilities\nTo address all issues, run:\n  npm audit fix\nOpen: http://127.0.0.1:5183\nUpdated: v1 -> v2')).toBe('Updated: v1 -> v2');
+    expect(withoutChatter('Updating files: 100% (3/3), done.\nUpdated: v1 -> v2')).toBe('Updated: v1 -> v2');
+  });
+  it('leaves out the last step in the chat when the new version did it', async () => {
+    const updateTo = async (version: string) => {
+      write('package.json', JSON.stringify({ name: 'framecrew', version, scripts: { update: 'node update.js' } }));
+      write('update.js', "console.log('Updated\\nLast step: write \"Update office\" in the chat')");
+      return (await updateOffice(dir, () => {})).report;
+    };
+    expect(await updateTo('1.26.1')).toBe('Updated\nLast step: write "Update office" in the chat');
+    expect(await updateTo('1.27.0')).toBe('Updated');
   });
 });
 

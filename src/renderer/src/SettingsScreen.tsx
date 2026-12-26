@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AppUpdate } from '../../shared/appState';
 import { strings } from '../../shared/strings';
+import { RulesSection } from './RulesSection';
 import { useAppState } from './useAppState';
 import { Button } from '@/components/ui/button';
 
@@ -19,20 +20,27 @@ const Row = ({ title, note, children }: { title: string; note?: string; children
 
 export function SettingsScreen() {
   const state = useAppState();
+  const [tab, setTab] = useState<'app' | 'rules'>('app');
   if (!state) return null;
   const { lang, theme, folders, installed, openAtLogin, appVersion, appUpdate, start } = state;
   const s = strings[lang];
   const { act } = window.desktop;
   const busy = start.phase === 'installing' || start.phase === 'updating';
   const shown = folders.find(({ current }) => current);
-  const appNote: Record<AppUpdate['status'], string> = {
-    unavailable: s.onlyInstalled, idle: '', checking: s.lookingForUpdate, current: s.upToDate, ready: s.appReady(appUpdate.version ?? ''),
-    downloading: s.downloading(appUpdate.percent ?? 0), failed: s.updateFailed,
-  };
+  const appNote: Partial<Record<AppUpdate['status'], string>> = { checking: s.lookingForUpdate, ready: s.appReady(appUpdate.version ?? ''), downloading: s.downloading(appUpdate.version ?? '', appUpdate.percent ?? 0), failed: s.updateFailed };
+  const news = [shown?.newVersion ? s.newOffice(shown.newVersion) : '', appNote[appUpdate.status] ?? ''].filter(Boolean).join(' · ');
+  const versions = [s.appVersion(appVersion), ...(shown?.version ? [s.officeVersion(shown.version)] : [])].join(' · ');
 
   return (
     <main className="grid gap-3 p-4">
       <h1 className="sr-only">{s.settings}</h1>
+      <div className="flex gap-2 [&_button:not([aria-pressed=true])]:bg-card">
+        <Button aria-pressed={tab === 'app'} onClick={() => setTab('app')}>{s.general}</Button>
+        <Button aria-pressed={tab === 'rules'} onClick={() => setTab('rules')}>{s.rules}</Button>
+      </div>
+      {/* Kept while the other tab is shown, so nothing typed is lost. */}
+      <div hidden={tab !== 'rules'}><RulesSection lang={lang} office={JSON.stringify([shown?.folder, shown?.open, shown?.version])} /></div>
+      <div className={tab === 'app' ? 'grid gap-3' : 'hidden'}>
       <Section title={s.offices}>
         <ul className="grid gap-2">
           {folders.map(({ folder, name, current, open, version, waiting }) => (
@@ -40,7 +48,7 @@ export function SettingsScreen() {
               <div className="text-[13px]">
                 <p className="truncate font-medium">{name}</p>
                 <p className="truncate font-mono text-xs text-muted-foreground" title={folder}>{folder}</p>
-                <p className="text-xs text-muted-foreground">{[version, open ? s.open : s.closed, waiting ? s.waiting(waiting) : ''].filter(Boolean).join(', ')}</p>
+                <p className="text-xs text-muted-foreground">{[version && s.officeVersion(version), open ? s.open : s.closed, waiting ? s.waiting(waiting) : ''].filter(Boolean).join(', ')}</p>
               </div>
               <div className="flex shrink-0 gap-1.5">
                 {current ? <span className="px-2 text-xs font-medium text-pass">{s.shown}</span> : <>
@@ -58,15 +66,9 @@ export function SettingsScreen() {
         {folders.length > 1 && <p className="mt-2 text-xs text-muted-foreground">{s.removeHint}</p>}
       </Section>
       <Section title={s.updates}>
-        <div className="grid gap-3">
-          <Row title={`${s.thisApp} ${appVersion}`} note={appNote[appUpdate.status]}>
-            {appUpdate.status === 'ready' ? <Button variant="strong" disabled={busy} onClick={() => void act('updateApp')}>{s.update}</Button>
-              : <Button disabled={['unavailable', 'checking', 'downloading'].includes(appUpdate.status)} onClick={() => void act('checkAppUpdate')}>{s.checkUpdate}</Button>}
-          </Row>
-          {shown && <Row title={`${s.shownOffice} ${shown.version ?? ''}`} note={shown.newVersion ? s.newVersion(shown.newVersion) : shown.name}>
-            <Button variant={shown.newVersion ? 'strong' : 'outline'} disabled={busy} onClick={() => void act('updateOffice')}>{s.updateOffice}</Button>
-          </Row>}
-        </div>
+        <Row title={versions} note={news || s.updateHint}>
+          <Button variant={appUpdate.status === 'ready' || shown?.newVersion ? 'strong' : 'outline'} disabled={busy} onClick={() => void act('update')}>{s.update}</Button>
+        </Row>
       </Section>
       <Section title={s.appearance}>
         <div className="grid gap-3">
@@ -84,6 +86,7 @@ export function SettingsScreen() {
           <span><span className="font-medium">{s.openAtLogin}</span><br /><span className="text-muted-foreground">{installed ? s.openAtLoginHint : s.onlyInstalled}</span></span>
         </label>
       </Section>
+      </div>
     </main>
   );
 }

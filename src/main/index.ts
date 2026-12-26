@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Action, AppState, FolderInfo, Requirements, StartState } from '../shared/appState';
 import { chatToolNames, chatTools, isChatFont, isChatTool, type ChatState, type ChatTool } from '../shared/chat';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
+import { isRuleChange, type RulesAnswer } from '../shared/rules';
 import { isLang, strings, type Lang } from '../shared/strings';
 import { AppUpdater } from './appUpdater';
 import { ChatSessions } from './chatSessions';
@@ -15,7 +16,8 @@ import { ongoingWork } from './officeEvents';
 import { downloadProgress, packageProgress, progressAt } from './installProgress';
 import { downloadOffice, hasPackages, placeFor } from './officeInstaller';
 import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, samePath, saveLanguage, startOffice } from './officeProcess';
-import { isOlder, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
+import { readRules, saveRules } from './officeRules';
+import { isOlder, latestOffice, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
 import { OfficeWindow } from './officeWindow';
 import { bringForward, createWindow, isOwnPage, loadPage, ownPage } from './pages';
 import { checkRequirements, downloadPages, refreshPath } from './requirements';
@@ -62,9 +64,12 @@ function run() {
   });
   // Kept here, otherwise it is garbage collected and its click is lost.
   let updateNotice: Notification | undefined;
+  /** The Update button was pressed while the app's new version was still downloading. */
+  let installWhenReady = false;
   const updater = new AppUpdater(app.isPackaged, () => refresh(), (version) => {
+    if (installWhenReady && !busy) { installWhenReady = false; void installApp(true); return; }
     updateNotice = new Notification({ title: text().appReady(version), body: text().appReadyHint });
-    updateNotice.on('click', () => { view.bringForward(); void updateApp(); });
+    updateNotice.on('click', () => { view.bringForward(); void update(); });
     updateNotice.show();
   });
 
@@ -91,8 +96,10 @@ function run() {
     appVersion: app.getVersion(), appUpdate: updater.state, installed: app.isPackaged,
     openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: loginArguments }).openAtLogin,
   });
-  const updateLabel = () => (updater.state.status === 'ready' ? text().updateReady(updater.state.version ?? '') : text().update);
-  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, settings: text().settings, update: updateLabel(), offices: text().offices }, updateReady: updater.state.status === 'ready', chatOpen: chatShown(), time: time() });
+  const newOffice = () => current()?.approvals.newVersion ?? null;
+  const updateReady = () => updater.state.status === 'ready' || newOffice() !== null;
+  const updateLabel = () => (updateReady() ? text().updateReady : text().update);
+  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, settings: text().settings, update: updateLabel(), offices: text().offices }, appVersion: text().appVersion(app.getVersion()), office: text().office, updateReady: updateReady(), chatOpen: chatShown(), time: time() });
   /** To the app's part of the office page; the page itself gets no messages. */
   const toOffice = (channel: 'office:bar' | 'office:lang', value: OfficeBar | Lang) => {
     if (view.showsOffice(view.page.getURL())) view.page.send(channel, value);
@@ -102,7 +109,7 @@ function run() {
     if (quitting) return;
     const state = appState();
     // Menus are made again only when something in them changed: an open one would close.
-    const key = JSON.stringify([state.lang, state.folders, state.appUpdate.status]);
+    const key = JSON.stringify([state.lang, state.folders, updateLabel()]);
     if (key !== menusFor) { menusFor = key; tray.update(text(), state.folders); buildMenu(state.folders); }
     settingsWindow?.setTitle(text().settings);
     toOffice('office:bar', officeBar());
@@ -165,7 +172,7 @@ function run() {
     if (connection.office) return showCurrent(connection);
     if (isOlder(versionOf(folder), oldestOffice)) {
       const { response } = await tell({ type: 'warning', message: text().oldOffice(versionOf(folder) ?? '', oldestOffice), buttons: [text().updateOffice, text().openAnyway], cancelId: 1 });
-      if (response === 0) return updateCurrent();
+      if (response === 0) { await updateShownOffice(); return; }
     }
     const phase = hasPackages(folder) ? 'starting' : 'preparing';
     await showStart(phase === 'preparing' ? { phase, install: progressAt('web', 0) } : { phase });
@@ -265,16 +272,17 @@ function run() {
   const workIn = async ({ office }: OfficeConnection) => (office ? ongoingWork(await readSnapshot(office.ports)) : []);
   const listed = (work: (string | null)[]) => work.map((title) => `• ${title ?? text().untitledJob}`).join('\n');
 
-  async function updateCurrent() {
+  /** Asks when work goes on in it, then runs the office's own update, which also brings the agent files. `next` is said below its report. */
+  async function updateShownOffice(next = ''): Promise<boolean> {
     const folder = settings.officeFolder;
     const connection = current();
-    if (busy || !folder || !connection) return;
+    if (busy || !folder || !connection) return false;
     const video = renderingIn(folder);
-    if (video) { await tell({ type: 'info', message: text().renderRuns(video) }); return; }
+    if (video) { await tell({ type: 'info', message: text().renderRuns(video) }); return false; }
     const work = await workIn(connection).catch(() => []);
     if (work.length) {
       const { response } = await tell({ type: 'question', message: text().updateDuringWork, detail: listed(work), buttons: [text().updateAnyway, text().cancel], defaultId: 1, cancelId: 1 });
-      if (response !== 0 || busy) return;
+      if (response !== 0 || busy) return false;
     }
     busy = true;
     connection.address = view.addressIn(folder) ?? connection.address;
@@ -284,25 +292,54 @@ function run() {
     busy = false;
     connection.look();
     await showFolder(folder, true);
-    await tell({ type: ok ? 'info' : 'warning', message: ok ? text().updateDone : text().updateStopped, detail: report });
+    await tell({ type: ok ? 'info' : 'warning', message: ok ? text().updateDone : text().updateStopped, detail: [report, ok ? next : ''].filter(Boolean).join('\n\n') });
+    return ok;
   }
 
-  /** The Update button: installs what is downloaded, or looks for a new version and says what it found. */
-  async function updateApp() {
-    if (busy) return;
-    if (updater.state.status !== 'ready') {
-      await updater.check();
-      const { status, version = '', percent = 0 } = updater.state;
-      const message = { unavailable: text().onlyInstalled, idle: text().upToDate, checking: text().lookingForUpdate, current: text().appCurrent(app.getVersion()),
-        downloading: text().appDownloading(version, percent), ready: '', failed: text().updateFailed }[status];
-      if (message) { await tell({ type: status === 'failed' ? 'warning' : 'info', message }); return; }
-    }
+  /** Closes the app and opens it in its new version. Asked before, unless that was just done. */
+  async function installApp(asks: boolean) {
     const video = rendering();
     if (video) { await tell({ type: 'info', message: text().renderRuns(video) }); return; }
-    const { response } = await tell({ type: 'question', message: text().appReady(updater.state.version ?? ''), detail: [text().appReadyText, ...(chats.running().length ? [text().chatStops(namesOf(chats.running()))] : [])].join('\n\n'), buttons: [text().restartNow, text().later], cancelId: 1 });
-    if (response !== 0 || busy) return;
+    if (asks) {
+      const { response } = await tell({ type: 'question', message: text().appReady(updater.state.version ?? ''), detail: [text().appReadyText, chatNote()].filter(Boolean).join('\n\n'), buttons: [text().restartNow, text().later], cancelId: 1 });
+      if (response !== 0) return;
+    }
+    if (busy || quitting) return;
     await prepareToLeave();
     updater.install();
+  }
+  const chatNote = () => (chats.running().length ? text().chatStops(namesOf(chats.running())) : '');
+
+  let updating = false;
+  /** The Update button: looks for new versions of the shown office and of this app, then brings first the office and then the app up to date. */
+  async function update() {
+    if (busy || updating) return;
+    updating = true;
+    try {
+      const folder = current()?.folder;
+      const [latest] = await Promise.all([folder ? latestOffice() : null, updater.check()]);
+      const officeNow = folder ? versionOf(folder) : null;
+      const found = latest ?? newOffice();
+      const office = found && isOlder(officeNow, found) ? found : null;
+      const { status, version = '' } = updater.state;
+      const appComes = status === 'ready' || status === 'downloading';
+      const versions = [text().appVersion(app.getVersion()), ...(officeNow ? [text().officeVersion(officeNow)] : [])].join(' · ');
+      if (!office && !appComes) {
+        const unknown = status === 'failed' || (folder !== undefined && !found);
+        await tell({ type: unknown ? 'warning' : 'info', message: unknown ? text().updateFailed : text().allCurrent, detail: [versions, status === 'unavailable' ? text().onlyInstalled : ''].filter(Boolean).join('\n\n') });
+        return;
+      }
+      const video = rendering();
+      if (video) { await tell({ type: 'info', message: text().renderRuns(video) }); return; }
+      const steps = [office ? `${text().officeVersion(officeNow ?? '')} → ${office}` : '', appComes ? `${text().appVersion(app.getVersion())} → ${version}` : ''].filter(Boolean).join('\n');
+      const { response } = await tell({ type: 'question', message: text().updateQuestion, detail: [steps, office ? text().updateOfficeNote : '', appComes ? text().appReadyText : '', appComes ? chatNote() : ''].filter(Boolean).join('\n\n'), buttons: [text().update, text().cancel], defaultId: 0, cancelId: 1 });
+      if (response !== 0 || busy) return;
+      if (office && !await updateShownOffice(appComes ? text().appNext : '')) return;
+      if (updater.state.status === 'ready') return void await installApp(false);
+      if (updater.state.status !== 'downloading') return;
+      installWhenReady = true;
+      await tell({ type: 'info', message: text().appDownloading(version, updater.state.percent ?? 0) });
+    } finally { updating = false; }
   }
 
   async function openLog() {
@@ -312,7 +349,7 @@ function run() {
 
   function openSettings() {
     if (settingsWindow) return bringForward(settingsWindow);
-    const window = createWindow({ width: 560, height: 720, minWidth: 400, minHeight: 400, title: text().settings, maximizable: false }, isOwnPage);
+    const window = createWindow({ width: 760, height: 760, minWidth: 400, minHeight: 400, title: text().settings, maximizable: false }, isOwnPage);
     settingsWindow = window;
     window.setMenu(null);
     window.on('page-title-updated', (event) => event.preventDefault());
@@ -371,7 +408,6 @@ function run() {
     ...folderMenu(folders, (folder) => void showFolder(folder)),
     ...(folders.length ? [{ type: 'separator' as const }] : []),
     { label: text().addFolder, click: () => void chooseFolder() },
-    { label: text().updateOffice, enabled: folders.length > 0, click: () => void updateCurrent() },
     { label: text().openLog, enabled: folders.length > 0, click: () => void openLog() },
     { type: 'separator' },
     { label: text().view, submenu: [
@@ -395,21 +431,20 @@ function run() {
       // Without a submenu it is a button on the bar.
       { label: text().chat, enabled: folders.length > 0, click: toggleChat },
       { label: text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
-      { label: updateLabel(), click: () => void updateApp() },
+      { label: updateLabel(), click: () => void update() },
       { label: text().offices, submenu: officesMenu(folders) },
     ]));
   }
 
   const isListed = (value: unknown): value is string => typeof value === 'string' && settings.officeFolders.includes(value);
   const actions: Record<Action, (value: unknown) => unknown> = {
-    chooseFolder, installOffice, openLog, updateOffice: updateCurrent, updateApp,
+    chooseFolder, installOffice, openLog, update,
     startOffice: () => (settings.officeFolder ? showFolder(settings.officeFolder, true) : undefined),
     checkRequirements: async () => { requirements = await checkRequirements(); refresh(); },
     getNode: () => shell.openExternal(downloadPages.getNode),
     getGit: () => shell.openExternal(downloadPages.getGit),
     showFolder: (value) => (isListed(value) ? showFolder(value) : undefined),
     removeFolder: (value) => (isListed(value) ? removeFolder(value) : undefined),
-    checkAppUpdate: () => updater.check(),
     openSettings,
     officesMenu: (value) => (isPoint(value) ? openOfficesMenu(value) : undefined),
     // The office on the window changes with it, as with the switch it had in its top row.
@@ -440,9 +475,25 @@ function run() {
     if (isOwnPage(event.senderFrame?.url) && typeof action === 'string' && Object.hasOwn(actions, action)) await actions[action as Action](value);
   });
 
+  const noRules: RulesAnswer = { ok: false, problem: 'closed' };
+  ipcMain.handle('rules:get', (event) => {
+    const connection = current();
+    return isOwnPage(event.senderFrame?.url) && connection?.office ? readRules(connection.folder, connection.office.ports) : noRules;
+  });
+  ipcMain.handle('rules:save', async (event, change: unknown) => {
+    if (!isOwnPage(event.senderFrame?.url) || !isRuleChange(change)) return 'failed';
+    if (!change.text.trim()) {
+      const { response } = await tell({ type: 'question', message: text().rulesResetTitle, detail: text().rulesResetText, buttons: [text().rulesReset, text().cancel], defaultId: 1, cancelId: 1 });
+      if (response !== 0) return 'cancelled';
+    }
+    // Another office may be shown by now: its rules are not the ones that were changed.
+    const connection = current();
+    return connection?.office && connection.folder === change.folder && await saveRules(change, connection.office.ports) ? 'saved' : 'failed';
+  });
+
   // From the app's own part of the office page. It can only press the app's buttons.
   const fromOffice = ({ sender, senderFrame }: IpcMainEvent | IpcMainInvokeEvent) => sender === view.page && senderFrame?.parent === null && view.showsOffice(senderFrame.url);
-  const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, settings: openSettings, update: () => void updateApp(), offices: openOfficesMenu };
+  const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, settings: openSettings, update: () => void update(), offices: openOfficesMenu };
   ipcMain.handle('office:bar', (event) => (fromOffice(event) ? officeBar() : null));
   ipcMain.on('office:placed', (event) => { if (fromOffice(event)) view.barPlaced(); });
   ipcMain.on('office:press', (event, name: unknown, at: unknown) => {
