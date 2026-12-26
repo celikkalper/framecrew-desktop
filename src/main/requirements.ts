@@ -19,7 +19,7 @@ export function joinPaths(...paths: string[]): string {
 }
 
 /** A program installed while the app runs is found only through the path Windows has saved since. */
-async function refreshPath() {
+export async function refreshPath() {
   if (process.platform !== 'win32') return;
   const { code, output } = await runCommand('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
     "[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')"]);

@@ -1,9 +1,10 @@
 /** The app's own buttons in the top row of the office. */
-export type BarButton = 'settings' | 'update' | 'offices';
+export type BarButton = 'chat' | 'settings' | 'update' | 'offices';
 export interface OfficeBar {
   labels: Record<BarButton, string>;
   /** A new version of the app waits to be installed. */
   updateReady: boolean;
+  chatOpen: boolean;
   time: TimeOfDay;
 }
 

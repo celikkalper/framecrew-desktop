@@ -1,10 +1,14 @@
-import { BrowserWindow, Menu, Notification, app, dialog, ipcMain, session, shell, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
+import { Menu, Notification, app, dialog, ipcMain, session, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { Action, AppState, FolderInfo, Requirements, StartState } from '../shared/appState';
+import { chatToolNames, chatTools, isChatTool, type ChatState, type ChatTool } from '../shared/chat';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isLang, strings, type Lang } from '../shared/strings';
 import { AppUpdater } from './appUpdater';
+import { ChatSessions } from './chatSessions';
+import { findTool, prepareAntigravity, setupOf, toolPages } from './chatTools';
+import { lastLines } from './command';
 import { ApprovalNotifications } from './notifications';
 import { OfficeConnection } from './officeConnection';
 import { ongoingWork } from './officeEvents';
@@ -14,7 +18,7 @@ import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, sameP
 import { isOlder, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
 import { OfficeWindow } from './officeWindow';
 import { bringForward, createWindow, isOwnPage, loadPage, ownPage } from './pages';
-import { checkRequirements, downloadPages } from './requirements';
+import { checkRequirements, downloadPages, refreshPath } from './requirements';
 import { readSettings, saveSettings } from './settings';
 import { OfficeTray, folderMenu } from './tray';
 
@@ -64,20 +68,34 @@ function run() {
     updateNotice.show();
   });
 
+  const chats = new ChatSessions({ onOutput: (output) => { if (!quitting) view.chatPage.send('chat:output', output); }, onChange: () => refresh() });
+  let programs = new Map<ChatTool, string | null>();
+  const lookForTools = () => { programs = new Map(chatTools.map((tool) => [tool, findTool(tool)])); };
+  /** The chat belongs to the shown office, so it is not there while none is chosen or a new one is being set up. */
+  const chatShown = () => settings.chatOpen && current() !== null && !['choose', 'installing', 'preparing'].includes(start.phase);
+  const chatState = (): ChatState => ({
+    open: chatShown(), tool: settings.chatTool,
+    tools: chatTools.map((id) => {
+      const folder = current()?.folder;
+      const session = folder ? chats.of(folder, id) : null;
+      return { id, installed: !!programs.get(id), setup: folder ? setupOf(id, folder) : 'done', session: session?.id ?? null, running: session?.running ?? false };
+    }),
+  });
+  const namesOf = (sessions: { tool: ChatTool; folder: string }[]) => sessions.map(({ tool, folder }) => [chatToolNames[tool], ...(connections.size > 1 ? [path.basename(folder)] : [])].join(' · ')).join(', ');
+
   const folderInfo = (): FolderInfo[] => [...connections.values()].map(({ folder, name, office, approvals }) => ({
     folder, name, current: folder === settings.officeFolder, open: office !== null, version: versionOf(folder), waiting: approvals.count, newVersion: approvals.newVersion,
   }));
   const appState = (): AppState => ({
-    start, lang: lang(), theme: settings.theme, time: time(), folder: settings.officeFolder, folders: folderInfo(), requirements,
+    start, lang: lang(), theme: settings.theme, time: time(), folder: settings.officeFolder, folders: folderInfo(), requirements, chat: chatState(),
     appVersion: app.getVersion(), appUpdate: updater.state, installed: app.isPackaged,
     openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: loginArguments }).openAtLogin,
   });
   const updateLabel = () => (updater.state.status === 'ready' ? text().updateReady(updater.state.version ?? '') : text().update);
-  const officeBar = (): OfficeBar => ({ labels: { settings: text().settings, update: updateLabel(), offices: text().offices }, updateReady: updater.state.status === 'ready', time: time() });
+  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, settings: text().settings, update: updateLabel(), offices: text().offices }, updateReady: updater.state.status === 'ready', chatOpen: chatShown(), time: time() });
   /** To the app's part of the office page; the page itself gets no messages. */
   const toOffice = (channel: 'office:bar' | 'office:lang', value: OfficeBar | Lang) => {
-    const { webContents } = view.window;
-    if (view.showsOffice(webContents.getURL())) webContents.send(channel, value);
+    if (view.showsOffice(view.page.getURL())) view.page.send(channel, value);
   };
   let menusFor = '';
   function refresh() {
@@ -88,7 +106,8 @@ function run() {
     if (key !== menusFor) { menusFor = key; tray.update(text(), state.folders); buildMenu(state.folders); }
     settingsWindow?.setTitle(text().settings);
     toOffice('office:bar', officeBar());
-    for (const window of BrowserWindow.getAllWindows()) if (isOwnPage(window.webContents.getURL())) window.webContents.send('app:state', state);
+    view.setChat(state.chat.open, settings.chatWidth);
+    for (const page of [view.page, view.chatPage, settingsWindow?.webContents]) if (page && isOwnPage(page.getURL())) page.send('app:state', state);
   }
   const setStart = (next: StartState) => { start = next; refresh(); };
   const showStart = async (next: StartState) => { setStart(next); await view.showStart(); refresh(); };
@@ -194,13 +213,51 @@ function run() {
     if (start.phase !== 'error') void tell({ type: 'info', message: text().installedTitle, detail: text().installedText(folder) });
   }
 
-  function removeFolder(folder: string) {
-    if (busy || folder === settings.officeFolder) return;
+  async function removeFolder(folder: string) {
+    if (busy || folder === settings.officeFolder || !await mayEnd(chats.running(folder))) return;
+    await chats.forget(folder);
     connections.get(folder)?.stop();
     connections.delete(folder);
     notifications.clear(folder);
     save({ officeFolders: settings.officeFolders.filter((known) => known !== folder) });
     refresh();
+  }
+
+  /** Asks before a running chat is closed. */
+  async function mayEnd(running: { tool: ChatTool; folder: string }[]) {
+    if (!running.length) return true;
+    const { response } = await tell({ type: 'question', message: text().replaceChat, detail: `${namesOf(running)}\n\n${text().replaceChatText}`, buttons: [text().endChat, text().cancel], defaultId: 1, cancelId: 1 });
+    return response === 0;
+  }
+
+  function toggleChat() {
+    if (!current()) return;
+    save({ chatOpen: !settings.chatOpen });
+    if (settings.chatOpen) lookForTools();
+    refresh();
+  }
+
+  let openingChat = false;
+  async function startChat(tool: ChatTool, resume: boolean) {
+    const folder = current()?.folder;
+    if (busy || openingChat || !folder) return;
+    openingChat = true;
+    try {
+      lookForTools();
+      const file = programs.get(tool);
+      if (!file) return refresh();
+      const before = chats.of(folder, tool);
+      if (before?.running && !await mayEnd([before])) return;
+      if (setupOf(tool, folder) === 'command') {
+        const { response } = await tell({ type: 'question', message: text().toolSetupTitle, detail: `${text().toolSetupText}\n\n${folder}`, buttons: [text().toolSetupYes, text().cancel], defaultId: 0, cancelId: 1 });
+        if (response !== 0) return;
+        const { code, output } = await prepareAntigravity(folder);
+        if (code !== 0) { await tell({ type: 'warning', message: text().toolSetupFailed, detail: lastLines(output, 12) }); return; }
+      }
+      await chats.start(folder, tool, file, resume);
+      view.chatPage.focus();
+    } catch (error) { await tell({ type: 'warning', message: text().chatFailed, detail: error instanceof Error ? error.message : String(error) }); }
+    finally { openingChat = false; refresh(); }
   }
 
   /** Renders of all listed folders; an update waits for them. */
@@ -242,9 +299,9 @@ function run() {
     }
     const video = rendering();
     if (video) { await tell({ type: 'info', message: text().renderRuns(video) }); return; }
-    const { response } = await tell({ type: 'question', message: text().appReady(updater.state.version ?? ''), detail: text().appReadyText, buttons: [text().restartNow, text().later], cancelId: 1 });
+    const { response } = await tell({ type: 'question', message: text().appReady(updater.state.version ?? ''), detail: [text().appReadyText, ...(chats.running().length ? [text().chatStops(namesOf(chats.running()))] : [])].join('\n\n'), buttons: [text().restartNow, text().later], cancelId: 1 });
     if (response !== 0 || busy) return;
-    prepareToLeave();
+    await prepareToLeave();
     updater.install();
   }
 
@@ -259,24 +316,31 @@ function run() {
     settingsWindow = window;
     window.setMenu(null);
     window.on('page-title-updated', (event) => event.preventDefault());
-    window.once('ready-to-show', () => window.show());
+    // Not 'ready-to-show': it does not come while the main window holds two pages.
+    window.webContents.once('dom-ready', () => window.show());
     window.on('closed', () => { settingsWindow = null; });
-    void loadPage(window, `${ownPage}#settings`);
+    void loadPage(window.webContents, `${ownPage}#settings`);
   }
 
-  const prepareToLeave = () => {
+  const prepareToLeave = async () => {
     quitting = true;
     clearTimeout(lost);
     updater.stop();
     for (const connection of connections.values()) connection.stop();
+    await chats.end();
   };
-  const leave = () => { prepareToLeave(); updater.installOnQuit(rendering() === null); app.quit(); };
+  const leave = async () => { await prepareToLeave(); updater.installOnQuit(rendering() === null); app.quit(); };
 
   /** Asks about the office only when work is going on. Otherwise offices this app opened are closed, and one that was open already is left alone. */
   async function quit() {
     if (asking || quitting) return;
     asking = true;
     try {
+      if (chats.running().length) {
+        view.bringForward();
+        const { response } = await tell({ type: 'question', message: text().quitWithChat, detail: text().quitWithChatText(namesOf(chats.running())), buttons: [text().quitAnyway, text().cancel], defaultId: 1, cancelId: 1 });
+        if (response !== 0) return;
+      }
       if (busy || start.phase === 'starting' || start.phase === 'preparing') {
         const { response } = await tell({ type: 'warning', message: text().stillBusy, buttons: [text().wait, text().quitAnyway], defaultId: 0, cancelId: 0 });
         if (response === 0) return;
@@ -297,10 +361,12 @@ function run() {
       });
       if (response === 2) return;
       if (response === 1) await Promise.all(offices.map(({ office }) => (office ? closeOffice(office.ports, true) : null)));
-      leave();
+      await leave();
     } finally { asking = false; }
   }
 
+  /** Of the office; the window holds two pages, so the menu roles for this do not know which one is meant. */
+  const zoom = (step: number) => view.page.setZoomLevel(step ? view.page.getZoomLevel() + step : 0);
   const officesMenu = (folders: FolderInfo[]): MenuItemConstructorOptions[] => [
     ...folderMenu(folders, (folder) => void showFolder(folder)),
     ...(folders.length ? [{ type: 'separator' as const }] : []),
@@ -309,9 +375,9 @@ function run() {
     { label: text().openLog, enabled: folders.length > 0, click: () => void openLog() },
     { type: 'separator' },
     { label: text().view, submenu: [
-      { label: text().reload, role: 'reload', accelerator: 'F5' },
+      { label: text().reload, accelerator: 'F5', click: () => view.page.reload() },
       { type: 'separator' },
-      { label: text().zoomIn, role: 'zoomIn' }, { label: text().zoomOut, role: 'zoomOut' }, { label: text().zoomReset, role: 'resetZoom' },
+      { label: text().zoomIn, accelerator: 'CmdOrCtrl+Plus', click: () => zoom(0.5) }, { label: text().zoomOut, accelerator: 'CmdOrCtrl+-', click: () => zoom(-0.5) }, { label: text().zoomReset, accelerator: 'CmdOrCtrl+0', click: () => zoom(0) },
       { type: 'separator' },
       { label: text().fullScreen, role: 'togglefullscreen' },
     ] },
@@ -319,14 +385,15 @@ function run() {
     { label: text().quit, accelerator: 'CmdOrCtrl+Q', click: () => void quit() },
   ];
   function openOfficesMenu({ x, y }: Point) {
-    const zoom = view.window.webContents.getZoomFactor();
-    Menu.buildFromTemplate(officesMenu(folderInfo())).popup({ window: view.window, x: Math.round(x * zoom), y: Math.round(y * zoom) });
+    const factor = view.page.getZoomFactor();
+    Menu.buildFromTemplate(officesMenu(folderInfo())).popup({ window: view.window, x: Math.round(x * factor), y: Math.round(y * factor) });
   }
 
   /** Mostly not visible, since the same buttons are in the page; it carries the shortcuts, and is shown when they could not be placed. */
   function buildMenu(folders: FolderInfo[]) {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       // Without a submenu it is a button on the bar.
+      { label: text().chat, enabled: folders.length > 0, click: toggleChat },
       { label: text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
       { label: updateLabel(), click: () => void updateApp() },
       { label: text().offices, submenu: officesMenu(folders) },
@@ -355,6 +422,13 @@ function run() {
       toOffice('office:lang', value);
     },
     setTheme: (value) => { if (isTheme(value)) { save({ theme: value }); refresh(); } },
+    closeChat: () => { if (settings.chatOpen) toggleChat(); },
+    showChat: (value) => { if (isChatTool(value)) { save({ chatTool: value }); refresh(); } },
+    newChat: (value) => (isChatTool(value) ? startChat(value, false) : undefined),
+    continueChat: (value) => (isChatTool(value) ? startChat(value, true) : undefined),
+    checkTools: async () => { await refreshPath(); lookForTools(); refresh(); },
+    toolPage: (value) => (isChatTool(value) ? shell.openExternal(toolPages[value]) : undefined),
+    chatWidth: (value) => { if (typeof value === 'number' && value > 0 && value < 10_000) { save({ chatWidth: Math.round(value) }); refresh(); } },
     setOpenAtLogin: (value) => {
       if (app.isPackaged && typeof value === 'boolean') app.setLoginItemSettings({ openAtLogin: value, args: loginArguments });
       refresh();
@@ -365,14 +439,24 @@ function run() {
     if (isOwnPage(event.senderFrame?.url) && typeof action === 'string' && Object.hasOwn(actions, action)) await actions[action as Action](value);
   });
 
-  // From the app's own part of the office page. It can only press the three buttons.
-  const fromOffice = ({ sender, senderFrame }: IpcMainEvent | IpcMainInvokeEvent) => sender === view.window.webContents && senderFrame?.parent === null && view.showsOffice(senderFrame.url);
-  const presses: Record<BarButton, (at: Point) => void> = { settings: openSettings, update: () => void updateApp(), offices: openOfficesMenu };
+  // From the app's own part of the office page. It can only press the app's buttons.
+  const fromOffice = ({ sender, senderFrame }: IpcMainEvent | IpcMainInvokeEvent) => sender === view.page && senderFrame?.parent === null && view.showsOffice(senderFrame.url);
+  const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, settings: openSettings, update: () => void updateApp(), offices: openOfficesMenu };
   ipcMain.handle('office:bar', (event) => (fromOffice(event) ? officeBar() : null));
   ipcMain.on('office:placed', (event) => { if (fromOffice(event)) view.barPlaced(); });
   ipcMain.on('office:press', (event, name: unknown, at: unknown) => {
     if (fromOffice(event) && typeof name === 'string' && Object.hasOwn(presses, name) && isPoint(at)) presses[name as BarButton](at);
   });
+
+  // Keys and sizes for a running chat, from the chat page alone.
+  const fromChat = ({ sender, senderFrame }: IpcMainEvent) => sender === view.chatPage && isOwnPage(senderFrame?.url);
+  ipcMain.on('chat:attach', (event, session: unknown) => { if (fromChat(event)) chats.attach(session); });
+  ipcMain.on('chat:input', (event, session: unknown, data: unknown) => { if (fromChat(event)) chats.input(session, data); });
+  ipcMain.on('chat:resize', (event, session: unknown, columns: unknown, rows: unknown) => { if (fromChat(event)) chats.resize(session, columns, rows); });
+  view.chatPage.on('context-menu', (_event, { selectionText }) => Menu.buildFromTemplate([
+    { label: text().copy, enabled: selectionText !== '', click: () => view.chatPage.copy() },
+    { label: text().paste, click: () => view.chatPage.paste() },
+  ]).popup({ window: view.window }));
 
   view.window.on('close', (event) => {
     if (quitting) return;
@@ -390,6 +474,7 @@ function run() {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === 'clipboard-sanitized-write'));
 
   for (const folder of settings.officeFolders) if (isOfficeFolder(folder)) connect(folder);
+  lookForTools();
   refresh();
   updater.start();
   if (settings.officeFolder) void showFolder(settings.officeFolder);

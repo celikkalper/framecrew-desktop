@@ -7,7 +7,7 @@ import type { Lang } from '../shared/strings';
  * both are in the app's settings. The page's scripts get no access to this; they only see the elements.
  * If an office has another top row, nothing is placed and the main process shows the menu bar instead.
  */
-const order: BarButton[] = ['settings', 'update', 'offices'];
+const order: BarButton[] = ['chat', 'settings', 'update', 'offices'];
 const menu = () => document.querySelector('header #menu');
 const themeButton = () => menu()?.querySelector('svg.lucide-moon, svg.lucide-sun')?.closest('button') ?? null;
 const languageSwitch = () => [...(menu()?.querySelectorAll<HTMLElement>('[data-slot="toggle-group"]') ?? [])].find((group) => group.textContent === 'TREN') ?? null;
@@ -57,7 +57,10 @@ export function addOfficeBar() {
   function show(next: OfficeBar) {
     bar = next;
     for (const [name, button] of buttons) button.firstElementChild!.textContent = next.labels[name];
-    Object.assign(buttons.get('update')!.style, next.updateReady ? { background: 'var(--foreground)', color: 'var(--background)' } : { background: '', color: '' });
+    const marked = (name: BarButton, on: boolean) => Object.assign(buttons.get(name)!.style, on ? { background: 'var(--foreground)', color: 'var(--background)' } : { background: '', color: '' });
+    marked('update', next.updateReady);
+    marked('chat', next.chatOpen);
+    buttons.get('chat')!.setAttribute('aria-pressed', String(next.chatOpen));
     place();
     setTime();
   }

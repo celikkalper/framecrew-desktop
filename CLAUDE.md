@@ -10,17 +10,20 @@ Electron + TypeScript app that shows the office of a `celikkalper/framecrew` fol
 - Commits carry Alper's identity. Ask before every release or push of a release; never rewrite pushed commits.
 - No passwords, keys or tokens in any file. The app never reads `~/.channel-office/`.
 - The window keeps `contextIsolation` and `sandbox` on and `nodeIntegration` off, and opens only the office's own `127.0.0.1` address; other links go to the browser. Commands come from a fixed list; text from a page never becomes part of one.
+- The chat runs the user's own unchanged `claude` or `agy`. Never offer a sign-in, read their credentials or send them anything the user did not type.
 - The look follows the office: small buttons, Tailwind, shadcn/ui.
 
 ## Stages
 
-1a trial (window, tray, quit question, approval notification) → Alper approves → 1b installer, first-run setup, several folders, updates, settings → 1c Mac and Linux → 2 chat inside the app. Do not start a stage before Alper approved the one before.
+1a trial (window, tray, quit question, approval notification) → Alper approves → 1b installer, first-run setup, several folders, updates, settings → 1c Mac and Linux → 2 chat inside the app. Alper moved the chat panel with Claude Code and Antigravity (0.3.0) before 1c; Codex, Mac and Linux come later. Do not start a stage before Alper approved the one before.
 
 ## Code
 
-- `src/main/officeProcess.ts` finds, opens and closes the office; `officeEvents.ts` follows `/live`; `officeConnection.ts` is one folder of the list; `officeWindow.ts` and `pages.ts` are the windows and their limits; `index.ts` ties them together.
+- `src/main/officeProcess.ts` finds, opens and closes the office; `officeEvents.ts` follows `/live`; `officeConnection.ts` is one folder of the list; `officeWindow.ts` is the main window, a `BaseWindow` with two views (office and chat), and `pages.ts` holds the limits of every page; `index.ts` ties them together.
 - `requirements.ts` and `officeInstaller.ts` set up a new office (`installProgress.ts` knows how far it is), `officeUpdater.ts` runs the office's own `npm run update`, `appUpdater.ts` updates the app from GitHub releases.
-- `src/preload/officeBar.ts` puts Settings, Update and Offices into the top row of the office page and hides the office's language and theme switches (both are in the app's settings). It relies on `header #menu`, the lucide sun and moon icons and the TR/EN toggle group; when `#menu` is missing, the menu bar is shown instead. The page's scripts get no bridge.
+- `chatTools.ts` finds the two tools and holds their fixed commands, `chatSessions.ts` runs them with node-pty, `ChatScreen.tsx` and `ChatTerminal.tsx` show them with xterm. `window.chat` exists only on the app's own `#chat` page, and the main process checks the sender.
+- Below 1024 px the office switches to its phone layout and its top row goes behind "Menü"; the chat panel has its own close button for that.
+- `src/preload/officeBar.ts` puts Chat, Settings, Update and Offices into the top row of the office page and hides the office's language and theme switches (both are in the app's settings). It relies on `header #menu`, the lucide sun and moon icons and the TR/EN toggle group; when `#menu` is missing, the menu bar is shown instead. The page's scripts get no bridge.
 - The browser is kept closed with `BROWSER=none` (see `startEnvironment`). `--no-browser` is passed too, for when the office supports it.
 - `npm run dev`, `npm start`, `npm test`, `npm run typecheck`, `npm run installer`.
 - A pushed `v*` tag builds a draft release (`.github/workflows/release.yml`). Pushing a tag and publishing the draft both need Alper's yes.
