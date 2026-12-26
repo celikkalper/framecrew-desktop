@@ -1,0 +1,35 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { isLang, type Lang } from '../shared/strings';
+
+export interface Settings {
+  /** The office shown last. */
+  officeFolder: string | null;
+  officeFolders: string[];
+  lang: Lang | null;
+  /** The user was told once that closing the window leaves the app in the tray. */
+  trayHintShown: boolean;
+}
+
+export function readSettings(file: string): Settings {
+  let saved: Partial<Record<keyof Settings, unknown>> = {};
+  try { saved = (JSON.parse(readFileSync(file, 'utf8')) as typeof saved | null) ?? {}; } catch { /* first start, or a broken file */ }
+  const officeFolder = typeof saved.officeFolder === 'string' ? saved.officeFolder : null;
+  const listed = Array.isArray(saved.officeFolders) ? saved.officeFolders.filter((folder): folder is string => typeof folder === 'string') : [];
+  return {
+    officeFolder,
+    // The first trial knew one folder only.
+    officeFolders: [...new Set(officeFolder && !listed.includes(officeFolder) ? [...listed, officeFolder] : listed)],
+    lang: isLang(saved.lang) ? saved.lang : null,
+    trayHintShown: saved.trayHintShown === true,
+  };
+}
+
+export function saveSettings(file: string, change: Partial<Settings>): Settings {
+  const next = { ...readSettings(file), ...change };
+  mkdirSync(path.dirname(file), { recursive: true });
+  // Written beside it first: a crash in between never leaves half a file.
+  writeFileSync(`${file}.new`, `${JSON.stringify(next, null, 2)}\n`);
+  renameSync(`${file}.new`, file);
+  return next;
+}

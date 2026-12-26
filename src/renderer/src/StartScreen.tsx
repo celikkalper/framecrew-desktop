@@ -1,0 +1,49 @@
+import { strings } from '../../shared/strings';
+import { Logo } from './Logo';
+import { RequirementList } from './RequirementList';
+import { useAppState } from './useAppState';
+import { Button } from '@/components/ui/button';
+
+export function StartScreen() {
+  const state = useAppState();
+  if (!state) return null;
+
+  const { start: { phase, progress, problem, details }, folder, requirements, lang } = state;
+  const s = strings[lang];
+  const { act } = window.desktop;
+  const working = phase === 'starting' || phase === 'preparing' || phase === 'installing' || phase === 'updating' || phase === 'open';
+  const [title, body] = {
+    choose: [s.welcomeTitle, s.welcomeText],
+    installing: [s.installingTitle, s.installingText],
+    preparing: [s.preparingTitle, s.preparingText],
+    starting: [s.startingTitle, s.startingText],
+    updating: [s.updatingTitle, s.updatingText],
+    open: [s.startingTitle, s.startingText],
+    closed: [s.closedTitle, s.closedText],
+    error: [s.errorTitle, s[problem ?? 'failed']],
+  }[phase] as [string, string];
+  const canStart = Boolean(folder) && (phase === 'closed' || (phase === 'error' && (problem === 'failed' || problem === 'noNode')));
+  const ready = Boolean(requirements?.node.ok && requirements.git.ok);
+
+  return (
+    <main className="grid min-h-screen place-items-center p-6">
+      <section className="w-full max-w-md rounded-xl border bg-card p-6" aria-live="polite">
+        <Logo className={`size-9 text-primary ${working ? 'animate-pulse' : ''}`} />
+        <h1 className="mt-4 text-lg font-semibold">{title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{body}</p>
+        {working && progress && <p className="mt-3 truncate font-mono text-xs text-muted-foreground" title={progress}>{progress}</p>}
+        {folder && phase !== 'choose' && phase !== 'installing' && problem !== 'installFailed' && <p className="mt-3 truncate rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs" title={folder}>{folder}</p>}
+        {details && <pre className="mt-3 max-h-48 overflow-auto rounded-md bg-muted p-2.5 font-mono text-xs whitespace-pre-wrap">{details}</pre>}
+        {(phase === 'choose' || problem === 'noNode') && <RequirementList requirements={requirements} s={s} />}
+        {!working && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            {canStart && <Button variant="default" onClick={() => void act('startOffice')}>{phase === 'closed' ? s.startButton : s.retry}</Button>}
+            <Button variant={canStart ? 'outline' : 'default'} onClick={() => void act('chooseFolder')}>{phase === 'choose' ? s.existing : s.otherFolder}</Button>
+            {(phase === 'choose' || problem === 'installFailed') && <Button disabled={phase === 'choose' && !ready} onClick={() => void act('installOffice')}>{problem === 'installFailed' ? s.retry : s.installNew}</Button>}
+            {problem === 'failed' && <Button onClick={() => void act('openLog')}>{s.openLog}</Button>}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

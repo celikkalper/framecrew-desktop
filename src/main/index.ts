@@ -1,0 +1,348 @@
+import { BrowserWindow, Menu, Notification, app, dialog, ipcMain, session, shell, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import type { Action, AppState, FolderInfo, Requirements, StartState } from '../shared/appState';
+import { isLang, strings, type Lang } from '../shared/strings';
+import { AppUpdater } from './appUpdater';
+import { ApprovalNotifications } from './notifications';
+import { OfficeConnection } from './officeConnection';
+import { ongoingWork } from './officeEvents';
+import { downloadOffice, hasPackages, placeFor } from './officeInstaller';
+import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, samePath, startOffice } from './officeProcess';
+import { isOlder, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
+import { OfficeWindow } from './officeWindow';
+import { bringForward, createWindow, isOwnPage, loadPage, ownPage } from './pages';
+import { checkRequirements, downloadPages } from './requirements';
+import { readSettings, saveSettings } from './settings';
+import { OfficeTray, folderMenu } from './tray';
+
+/** A restart of the office is mostly shorter than this; then the window just stays. */
+const closedAfter = 6000;
+/** How Windows starts the app at sign-in: only the icon next to the clock. */
+const loginArguments = ['--hidden'];
+
+function run() {
+  const settingsFile = path.join(app.getPath('userData'), 'settings.json');
+  let settings = readSettings(settingsFile);
+  const save = (change: Parameters<typeof saveSettings>[1]) => { settings = saveSettings(settingsFile, change); };
+
+  let officeLang: Lang = app.getPreferredSystemLanguages()[0]?.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+  let start: StartState = { phase: 'choose' };
+  let requirements: Requirements | null = null;
+  /** An installation or update runs: nothing else may touch the folders. */
+  let busy = false;
+  let quitting = false;
+  let asking = false;
+  let lost: NodeJS.Timeout | undefined;
+  let settingsWindow: BrowserWindow | null = null;
+  const connections = new Map<string, OfficeConnection>();
+
+  const lang = () => settings.lang ?? officeLang;
+  const text = () => strings[lang()];
+  const current = () => (settings.officeFolder ? connections.get(settings.officeFolder) ?? null : null);
+
+  const view = new OfficeWindow({ hidden: process.argv.includes('--hidden') });
+  const notifications = new ApprovalNotifications((folder, jobId) => {
+    view.bringForward();
+    const connection = connections.get(folder);
+    if (!connection || busy) return;
+    connection.address = connection.approvals.addressOf(jobId);
+    void showFolder(folder, true);
+  });
+  const tray = new OfficeTray({
+    show: () => view.bringForward(), showFolder: (folder) => { view.bringForward(); void showFolder(folder); },
+    settings: () => openSettings(), openLog: () => void openLog(), quit: () => void quit(),
+  });
+  const updater = new AppUpdater(app.isPackaged, () => refresh());
+
+  const folderInfo = (): FolderInfo[] => [...connections.values()].map(({ folder, name, office, approvals }) => ({
+    folder, name, current: folder === settings.officeFolder, open: office !== null, version: versionOf(folder), waiting: approvals.count, newVersion: approvals.newVersion,
+  }));
+  const appState = (): AppState => ({
+    start, lang: lang(), langChoice: settings.lang, folder: settings.officeFolder, folders: folderInfo(), requirements,
+    appVersion: app.getVersion(), appUpdate: updater.state, installed: app.isPackaged,
+    openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: loginArguments }).openAtLogin,
+  });
+  let menusFor = '';
+  function refresh() {
+    if (quitting) return;
+    const state = appState();
+    // Menus are made again only when something in them changed: an open one would close.
+    const key = JSON.stringify([state.lang, state.folders]);
+    if (key !== menusFor) { menusFor = key; tray.update(text(), state.folders); buildMenu(state.folders); }
+    settingsWindow?.setTitle(text().settings);
+    // The office page gets no messages from the app.
+    for (const window of BrowserWindow.getAllWindows()) if (isOwnPage(window.webContents.getURL())) window.webContents.send('app:state', state);
+  }
+  const setStart = (next: StartState) => { start = next; refresh(); };
+  const showStart = async (next: StartState) => { setStart(next); await view.showStart(); refresh(); };
+  const progress = (line: string) => setStart({ ...start, progress: line });
+
+  const front = () => (settingsWindow?.isFocused() ? settingsWindow : view.window);
+  const tell = (options: MessageBoxOptions) => dialog.showMessageBox(front(), { noLink: true, ...options });
+  const pickFolder = async (options: OpenDialogOptions) => (await dialog.showOpenDialog(front(), { properties: ['openDirectory'], ...options })).filePaths[0];
+
+  function connect(folder: string): OfficeConnection {
+    const known = connections.get(folder);
+    if (known) return known;
+    const connection = new OfficeConnection(folder, {
+      onOpen: (opened) => { if (opened === current() && !busy) void showCurrent(opened); refresh(); },
+      onApprovals: (from, change) => { notifications.update(from.folder, change, text().approvalTitle, connections.size > 1 ? from.name : undefined); refresh(); },
+      onLost: (closed) => {
+        refresh();
+        if (closed !== current()) return;
+        clearTimeout(lost);
+        lost = setTimeout(() => {
+          if (closed !== current() || closed.office || busy) return;
+          closed.address = view.addressIn(closed.folder) ?? closed.address;
+          void showStart({ phase: 'closed' });
+        }, closedAfter);
+      },
+    });
+    connections.set(folder, connection);
+    return connection;
+  }
+
+  async function showCurrent(connection: OfficeConnection) {
+    if (!connection.office) return;
+    clearTimeout(lost);
+    setStart({ phase: 'open' });
+    const { ports } = connection.office;
+    const { address } = connection;
+    connection.address = '';
+    await view.showOffice(connection.folder, ports.web, address);
+    const spoken = await readLanguage(ports);
+    if (isLang(spoken) && connection === current()) { officeLang = spoken; refresh(); }
+  }
+
+  /** Shows a folder of the list: joins its office if it is open, or opens it. */
+  async function showFolder(folder: string, keepAddress = false): Promise<void> {
+    if (busy) return;
+    const before = current();
+    if (before && before.folder !== folder) before.address = view.addressIn(before.folder) ?? before.address;
+    if (!isOfficeFolder(folder)) {
+      save({ officeFolder: folder });
+      return showStart({ phase: 'error', problem: 'notOffice' });
+    }
+    save({ officeFolder: folder, officeFolders: [...new Set([...settings.officeFolders, folder])] });
+    const connection = connect(folder);
+    if (before === connection && start.phase === 'open' && !keepAddress) return;
+    if (connection.office) return showCurrent(connection);
+    if (isOlder(versionOf(folder), oldestOffice)) {
+      const { response } = await tell({ type: 'warning', message: text().oldOffice(versionOf(folder) ?? '', oldestOffice), buttons: [text().updateOffice, text().openAnyway], cancelId: 1 });
+      if (response === 0) return updateCurrent();
+    }
+    const phase = hasPackages(folder) ? 'starting' : 'preparing';
+    await showStart({ phase });
+    const result = await startOffice(folder, (line) => { if (connection === current() && start.phase === phase) progress(line); });
+    // The user went on to another folder meanwhile, or the office answered and is shown already.
+    if (result.ok) { connection.startedHere ||= !result.wasOpen; connection.look(); }
+    else if (connection === current() && !connection.office) {
+      if (result.problem === 'noNode') requirements = await checkRequirements();
+      await showStart({ phase: 'error', problem: result.problem, details: result.details });
+    }
+  }
+
+  async function chooseFolder() {
+    if (busy) return;
+    const folder = await pickFolder({ title: text().chooseTitle, ...(settings.officeFolder ? { defaultPath: settings.officeFolder } : {}) });
+    if (!folder) return;
+    if (!isOfficeFolder(folder)) { await tell({ type: 'warning', message: text().notOffice }); return; }
+    // The same folder may be written with other capitals.
+    await showFolder(settings.officeFolders.find((known) => samePath(known, folder)) ?? folder);
+  }
+
+  async function installOffice() {
+    if (busy) return;
+    requirements = await checkRequirements();
+    refresh();
+    if (!requirements.node.ok || !requirements.git.ok) { await tell({ type: 'warning', message: text().needBoth }); return; }
+    const chosen = await pickFolder({ title: text().installWhere, buttonLabel: text().installHere, defaultPath: app.getPath('documents'), properties: ['openDirectory', 'createDirectory'] });
+    if (!chosen) return;
+    const folder = placeFor(chosen);
+    if (!folder) { await tell({ type: 'warning', message: text().placeTaken }); return; }
+    if (busy) return;
+    busy = true;
+    await showStart({ phase: 'installing' });
+    const { ok, details } = await downloadOffice(folder, progress);
+    busy = false;
+    if (!ok) { await showStart({ phase: 'error', problem: 'installFailed', details }); return; }
+    await showFolder(folder);
+    if (start.phase !== 'error') void tell({ type: 'info', message: text().installedTitle, detail: text().installedText(folder) });
+  }
+
+  function removeFolder(folder: string) {
+    if (busy || folder === settings.officeFolder) return;
+    connections.get(folder)?.stop();
+    connections.delete(folder);
+    notifications.clear(folder);
+    save({ officeFolders: settings.officeFolders.filter((known) => known !== folder) });
+    refresh();
+  }
+
+  /** Renders of all listed folders; an update waits for them. */
+  const rendering = () => settings.officeFolders.map(renderingIn).find((video) => video !== null) ?? null;
+  const workIn = async ({ office }: OfficeConnection) => (office ? ongoingWork(await readSnapshot(office.ports)) : []);
+  const listed = (work: (string | null)[]) => work.map((title) => `• ${title ?? text().untitledJob}`).join('\n');
+
+  async function updateCurrent() {
+    const folder = settings.officeFolder;
+    const connection = current();
+    if (busy || !folder || !connection) return;
+    const video = renderingIn(folder);
+    if (video) { await tell({ type: 'info', message: text().renderRuns(video) }); return; }
+    const work = await workIn(connection).catch(() => []);
+    if (work.length) {
+      const { response } = await tell({ type: 'question', message: text().updateDuringWork, detail: listed(work), buttons: [text().updateAnyway, text().cancel], defaultId: 1, cancelId: 1 });
+      if (response !== 0 || busy) return;
+    }
+    busy = true;
+    connection.address = view.addressIn(folder) ?? connection.address;
+    bringForward(view.window);
+    await showStart({ phase: 'updating' });
+    const { ok, report } = await updateOffice(folder, progress);
+    busy = false;
+    connection.look();
+    await showFolder(folder, true);
+    await tell({ type: ok ? 'info' : 'warning', message: ok ? text().updateDone : text().updateStopped, detail: report });
+  }
+
+  async function updateApp() {
+    if (busy) return;
+    const { version } = updater.state;
+    const video = rendering();
+    if (video) { await tell({ type: 'info', message: text().renderRuns(video) }); return; }
+    if (!(await updater.download())) return;
+    // A render may have begun during the download, and only the user decides about the restart.
+    const later = rendering();
+    if (later) { updater.waitAgain(version); await tell({ type: 'info', message: text().renderRuns(later) }); return; }
+    const { response } = await tell({ type: 'question', message: text().appReady(version ?? ''), detail: text().appReadyText, buttons: [text().restartNow, text().later], cancelId: 1 });
+    if (response !== 0) { updater.waitAgain(version); return; }
+    prepareToLeave();
+    updater.install();
+  }
+
+  async function openLog() {
+    const file = settings.officeFolder ? logFile(settings.officeFolder) : null;
+    if (file && existsSync(file)) await shell.openPath(file);
+  }
+
+  function openSettings() {
+    if (settingsWindow) return bringForward(settingsWindow);
+    const window = createWindow({ width: 560, height: 720, minWidth: 400, minHeight: 400, title: text().settings, maximizable: false }, isOwnPage);
+    settingsWindow = window;
+    window.setMenu(null);
+    window.on('page-title-updated', (event) => event.preventDefault());
+    window.once('ready-to-show', () => window.show());
+    window.on('closed', () => { settingsWindow = null; });
+    void loadPage(window, `${ownPage}#settings`);
+  }
+
+  const prepareToLeave = () => {
+    quitting = true;
+    clearTimeout(lost);
+    updater.stop();
+    for (const connection of connections.values()) connection.stop();
+  };
+  const leave = () => { prepareToLeave(); app.quit(); };
+
+  /** Asks about the office only when work is going on. Otherwise offices this app opened are closed, and one that was open already is left alone. */
+  async function quit() {
+    if (asking || quitting) return;
+    asking = true;
+    try {
+      if (busy || start.phase === 'starting' || start.phase === 'preparing') {
+        const { response } = await tell({ type: 'warning', message: text().stillBusy, buttons: [text().wait, text().quitAnyway], defaultId: 0, cancelId: 0 });
+        if (response === 0) return;
+        return leave();
+      }
+      const offices = [...connections.values()].filter((connection) => connection.office && (connection.startedHere || connection === current()));
+      let work: (string | null)[];
+      // If it cannot be told whether work goes on, the offices stay open.
+      try { work = (await Promise.all(offices.map(workIn))).flat(); } catch { return leave(); }
+      if (!work.length) {
+        await Promise.all(offices.filter(({ startedHere }) => startedHere).map(({ office }) => closeOffice(office!.ports, false)));
+        return leave();
+      }
+      view.bringForward();
+      const { response } = await dialog.showMessageBox(view.window, {
+        type: 'question', title: text().quitTitle, message: text().quitQuestion, detail: text().quitText(listed(work)),
+        buttons: [text().keepOffice, text().closeOffice, text().cancel], defaultId: 0, cancelId: 2, noLink: true,
+      });
+      if (response === 2) return;
+      if (response === 1) await Promise.all(offices.map(({ office }) => (office ? closeOffice(office.ports, true) : null)));
+      leave();
+    } finally { asking = false; }
+  }
+
+  function buildMenu(folders: FolderInfo[]) {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { label: 'Framecrew', submenu: [
+        ...folderMenu(folders, (folder) => void showFolder(folder)),
+        ...(folders.length ? [{ type: 'separator' as const }] : []),
+        { label: text().addFolder, click: () => void chooseFolder() },
+        { label: text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
+        { label: text().openLog, click: () => void openLog() },
+        { type: 'separator' },
+        { label: text().quit, accelerator: 'CmdOrCtrl+Q', click: () => void quit() },
+      ] },
+      { label: text().view, submenu: [
+        { label: text().reload, role: 'reload', accelerator: 'F5' },
+        { type: 'separator' },
+        { label: text().zoomIn, role: 'zoomIn' }, { label: text().zoomOut, role: 'zoomOut' }, { label: text().zoomReset, role: 'resetZoom' },
+        { type: 'separator' },
+        { label: text().fullScreen, role: 'togglefullscreen' },
+      ] },
+    ]));
+  }
+
+  const isListed = (value: unknown): value is string => typeof value === 'string' && settings.officeFolders.includes(value);
+  const actions: Record<Action, (value: unknown) => unknown> = {
+    chooseFolder, installOffice, openLog, updateOffice: updateCurrent, updateApp,
+    startOffice: () => (settings.officeFolder ? showFolder(settings.officeFolder, true) : undefined),
+    checkRequirements: async () => { requirements = await checkRequirements(); refresh(); },
+    getNode: () => shell.openExternal(downloadPages.getNode),
+    getGit: () => shell.openExternal(downloadPages.getGit),
+    showFolder: (value) => (isListed(value) ? showFolder(value) : undefined),
+    removeFolder: (value) => (isListed(value) ? removeFolder(value) : undefined),
+    checkAppUpdate: () => updater.check(),
+    setLang: (value) => { if (isLang(value)) { save({ lang: value }); refresh(); } },
+    setOpenAtLogin: (value) => {
+      if (app.isPackaged && typeof value === 'boolean') app.setLoginItemSettings({ openAtLogin: value, args: loginArguments });
+      refresh();
+    },
+  };
+  ipcMain.handle('app:get', (event) => (isOwnPage(event.senderFrame?.url) ? appState() : null));
+  ipcMain.handle('app:act', async (event, action: unknown, value: unknown) => {
+    if (isOwnPage(event.senderFrame?.url) && typeof action === 'string' && Object.hasOwn(actions, action)) await actions[action as Action](value);
+  });
+
+  view.window.on('close', (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    view.window.hide();
+    if (settings.trayHintShown) return;
+    new Notification({ title: text().inTrayTitle, body: text().inTrayText }).show();
+    save({ trayHintShown: true });
+  });
+  // Windows is shutting down or the user signs out: no questions, no hiding.
+  view.window.on('query-session-end', () => { quitting = true; });
+  app.on('second-instance', () => view.bringForward());
+  app.on('before-quit', (event) => { if (!quitting) { event.preventDefault(); void quit(); } });
+  // The office only copies text; it needs no camera, location or the like.
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === 'clipboard-sanitized-write'));
+
+  for (const folder of settings.officeFolders) if (isOfficeFolder(folder)) connect(folder);
+  refresh();
+  updater.start();
+  if (settings.officeFolder) void showFolder(settings.officeFolder);
+  else {
+    void showStart({ phase: 'choose' });
+    void actions.checkRequirements(undefined);
+  }
+}
+
+// Windows shows notifications only for a known app; without an installer that is the Electron program itself.
+app.setAppUserModelId(app.isPackaged ? 'com.celikkalper.framecrew-desktop' : process.execPath);
+if (!app.requestSingleInstanceLock()) app.quit();
+else void app.whenReady().then(run);

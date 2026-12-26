@@ -1,0 +1,42 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { runNpm } from './command';
+import { startEnvironment } from './officeProcess';
+
+/** The oldest office this app was tried with. */
+export const oldestOffice = '1.23.1';
+
+/** Is version `a` older than `b`? Anything but x.y.z is never older. */
+export function isOlder(a: string | null, b: string): boolean {
+  const parts = (value: string | null) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(value ?? '')?.slice(1).map(Number);
+  const [x, y] = [parts(a), parts(b)];
+  if (!x || !y) return false;
+  const at = x.findIndex((number, index) => number !== y[index]);
+  return at >= 0 && x[at]! < y[at]!;
+}
+
+export function versionOf(folder: string): string | null {
+  try { return (JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8')) as { version?: string }).version ?? null; } catch { return null; }
+}
+
+/** The video that renders in this folder now. The render keeps this file as long as it runs. */
+export function renderingIn(folder: string): string | null {
+  try {
+    const { pid, video } = JSON.parse(readFileSync(path.join(folder, 'apps', 'render', '.cache', 'render.lock'), 'utf8')) as { pid: number; video?: string };
+    try { process.kill(pid, 0); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EPERM') return null; }
+    return video ?? 'video';
+  } catch { return null; }
+}
+
+/** What the update said to the user, without the chatter of npm and the address: the office opens in this app. */
+export const withoutChatter = (output: string) => output.split(/\r?\n/).map((line) => line.trimEnd())
+  .filter((line) => line.trim() && !/127\.0\.0\.1|npm audit|To address |\d+ \w+ severity/.test(line) && !/^(> |npm |added |removed |changed |up to date|found \d|audited |\d+ packages |\s*run `npm)/i.test(line)).slice(-40).join('\n');
+
+/**
+ * The office's own update: it stops when a video renders, keeps the user's changes, and on a conflict puts everything back and
+ * names the files. It also reopens the office, for which the browser is kept closed as at every start.
+ */
+export async function updateOffice(folder: string, onLine: (line: string) => void): Promise<{ ok: boolean; report: string }> {
+  const { code, output } = await runNpm('npm run update', { cwd: folder, env: startEnvironment(process.env), onLine });
+  return { ok: code === 0, report: withoutChatter(output) };
+}

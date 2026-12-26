@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+/*
+ * The office screen's look (framecrew: apps/web/src/styles.css), so the start screen and the office are one.
+ * Colours of day and night under the names shadcn/ui uses.
+ */
+@custom-variant dark (&:where([data-time='night'], [data-time='night'] *));
+
+@theme inline {
+  --font-sans: 'Onest Variable', system-ui, sans-serif;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--muted);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--primary);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+
+  --color-panel: var(--panel);
+  --color-cell: var(--cell);
+  --color-pass: var(--pass);
+  --color-work: var(--work);
+  --color-work-bg: var(--work-bg);
+}
+
+@layer base {
+  :root {
+    --background: #a9d5d8; --foreground: #10282f; --card: rgba(255, 255, 255, .78); --panel: rgba(255, 255, 255, .72); --cell: #fff;
+    --primary: #c9301f; --primary-foreground: #fff; --muted: rgba(16, 40, 47, .07); --muted-foreground: #40585e; --border: rgba(16, 40, 47, .14);
+    --pass: #176b4d; --work: #7a5200; --work-bg: #ffe2a6;
+    color-scheme: light;
+  }
+  :root[data-time='night'] {
+    --background: #0d2a33; --foreground: #f1f7f5; --card: rgba(22, 56, 66, .86); --panel: rgba(28, 66, 77, .62); --cell: #1b3f4a;
+    --primary: #ff6a5b; --primary-foreground: #2b0905; --muted: rgba(220, 240, 240, .09); --muted-foreground: #b3c9cb; --border: rgba(220, 240, 240, .16);
+    --pass: #7fe0b4; --work: #ffe0a0; --work-bg: rgba(255, 210, 122, .2);
+    color-scheme: dark;
+  }
+  * { @apply min-w-0 border-border outline-ring/50; }
+  body { @apply bg-background text-[15px] leading-normal text-foreground; }
+  button, select, [role='button'] { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+}

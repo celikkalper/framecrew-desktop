@@ -1,0 +1,25 @@
+# Framecrew Desktop
+
+Electron + TypeScript app that shows the office of a `celikkalper/framecrew` folder in its own window. The office is not copied or rewritten here.
+
+## Rules
+
+- Talk to Alper in Turkish. Screen texts are Turkish and English (`src/shared/strings.ts`); names in code and files are English.
+- Never change the `framecrew` repository from here. If the office needs a change, write down what, and Alper has it done in the other chat.
+- Never change anything in Alper's own office folders, and never close his running office. Try things on a separate clone.
+- Commits carry Alper's identity. Ask before every release or push of a release; never rewrite pushed commits.
+- No passwords, keys or tokens in any file. The app never reads `~/.channel-office/`.
+- The window keeps `contextIsolation` and `sandbox` on and `nodeIntegration` off, and opens only the office's own `127.0.0.1` address; other links go to the browser. Commands come from a fixed list; text from a page never becomes part of one.
+- The look follows the office: small buttons, Tailwind, shadcn/ui.
+
+## Stages
+
+1a trial (window, tray, quit question, approval notification) → Alper approves → 1b installer, first-run setup, several folders, updates, settings → 1c Mac and Linux → 2 chat inside the app. Do not start a stage before Alper approved the one before.
+
+## Code
+
+- `src/main/officeProcess.ts` finds, opens and closes the office; `officeEvents.ts` follows `/live`; `officeConnection.ts` is one folder of the list; `officeWindow.ts` and `pages.ts` are the windows and their limits; `index.ts` ties them together.
+- `requirements.ts` and `officeInstaller.ts` set up a new office, `officeUpdater.ts` runs the office's own `npm run update`, `appUpdater.ts` updates the app from GitHub releases.
+- The browser is kept closed with `BROWSER=none` (see `startEnvironment`). `--no-browser` is passed too, for when the office supports it.
+- `npm run dev`, `npm start`, `npm test`, `npm run typecheck`, `npm run installer`.
+- A pushed `v*` tag builds a draft release (`.github/workflows/release.yml`). Pushing a tag and publishing the draft both need Alper's yes.

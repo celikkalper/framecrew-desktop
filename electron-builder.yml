@@ -1,0 +1,30 @@
+appId: com.celikkalper.framecrew-desktop
+productName: Framecrew Desktop
+copyright: MIT, Alper Çelik
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out
+  - resources
+  - package.json
+electronLanguages: [en-US, tr]
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: resources/icon.png
+nsis:
+  # For this user only, without administrator rights and without questions.
+  oneClick: true
+  perMachine: false
+  artifactName: Framecrew-Desktop-Setup-${version}.${ext}
+  installerLanguages: [en_US, tr_TR]
+  include: build/installer.nsh
+  deleteAppDataOnUninstall: false
+# A draft: only Alper makes a release public.
+publish:
+  provider: github
+  owner: celikkalper
+  repo: framecrew-desktop
+  releaseType: draft

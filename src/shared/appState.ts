@@ -1,0 +1,44 @@
+import type { Lang } from './strings';
+
+export interface Requirements { node: { ok: boolean; version: string | null }; git: { ok: boolean; version: string | null } }
+
+/** What the start screen shows while the office itself is not on the window. */
+export interface StartState {
+  /** 'installing' downloads the office, 'preparing' is its first start, which installs its packages. */
+  phase: 'choose' | 'installing' | 'preparing' | 'starting' | 'updating' | 'open' | 'closed' | 'error';
+  /** The latest line of the running command, e.g. that packages are being installed. */
+  progress?: string;
+  problem?: 'notOffice' | 'noNode' | 'failed' | 'installFailed';
+  /** The end of the output or of office.log. */
+  details?: string;
+}
+
+export interface FolderInfo { folder: string; name: string; current: boolean; open: boolean; version: string | null; waiting: number; newVersion: string | null }
+export interface AppUpdate { status: 'unavailable' | 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'failed'; version?: string; percent?: number }
+
+export interface AppState {
+  start: StartState;
+  lang: Lang;
+  /** Null until the user chose one here: then the app speaks the language of the office. */
+  langChoice: Lang | null;
+  folder: string | null;
+  folders: FolderInfo[];
+  requirements: Requirements | null;
+  appVersion: string;
+  appUpdate: AppUpdate;
+  openAtLogin: boolean;
+  /** Only the installed app can start with the computer. */
+  installed: boolean;
+}
+
+/** Everything the app's own pages may ask for. The value is checked in the main process. */
+export type Action =
+  | 'chooseFolder' | 'installOffice' | 'startOffice' | 'openLog' | 'checkRequirements' | 'getNode' | 'getGit'
+  | 'showFolder' | 'removeFolder' | 'updateOffice' | 'checkAppUpdate' | 'updateApp' | 'setLang' | 'setOpenAtLogin';
+
+/** The narrow bridge of the app's own pages; the office page gets nothing. */
+export interface DesktopBridge {
+  getState(): Promise<AppState>;
+  onState(listener: (state: AppState) => void): () => void;
+  act(action: Action, value?: string | boolean): Promise<void>;
+}

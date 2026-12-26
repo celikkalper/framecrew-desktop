@@ -1,1 +1,50 @@
-# framecrew-desktop
+# Framecrew Desktop
+
+Opens the [Framecrew](https://github.com/celikkalper/framecrew) office in a window of its own, keeps it in the tray and tells you when an approval is waiting. The office itself stays in its own folder; using it in the browser keeps working.
+
+[Türkçe](#türkçe)
+
+## Install (Windows 10/11, 64 bit)
+
+1. Download `Framecrew-Desktop-Setup-x.y.z.exe` from [Releases](https://github.com/celikkalper/framecrew-desktop/releases) and open it. No administrator rights are needed.
+2. The app is not signed, so Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
+3. Choose your Framecrew folder, or let the app set up a new office. For a new one, Node.js 22 (or newer) and Git are needed; the app checks both and opens their download pages.
+
+![Drawing of the Windows warning: 1. More info, 2. Run anyway](docs/unknown-publisher.svg)
+
+## Good to know
+
+- An office that is already open is joined, never started twice.
+- Closing the window leaves the app in the tray, next to the clock. Quit from the tray menu.
+- On quitting, the app asks about the office only while work is running. Without running work it closes offices it opened itself, and leaves one that was open before.
+- Several office folders can be added in Settings (Alt opens the menu, or use the tray icon). Approvals of every open one are announced.
+- The app and the office are updated separately, both only when you ask, and never while a video renders. If your own changes conflict with an office update, nothing is changed and the files are listed.
+- Uninstalling the app does not touch your office folders.
+
+## Development
+
+`npm install`, then `npm start`. `npm test`, `npm run typecheck`, `npm run installer` (writes to `dist/`).
+
+A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the installer on GitHub and puts it on a **draft** release, which is then published by hand.
+
+## Türkçe
+
+[Framecrew](https://github.com/celikkalper/framecrew) ofisini kendi penceresinde açar, saatin yanında açık kalır ve onay beklerken haber verir. Ofis kendi klasöründe kalır; tarayıcıdan kullanım aynen sürer.
+
+**Kurulum (Windows 10/11, 64 bit)**
+
+1. [Releases](https://github.com/celikkalper/framecrew-desktop/releases) sayfasından `Framecrew-Desktop-Setup-x.y.z.exe` dosyasını indirip aç. Yönetici izni gerekmez.
+2. Uygulama imzalı değildir, bu yüzden Windows "bilinmeyen yayıncı" uyarısı gösterebilir: **Ek bilgi**, sonra **Yine de çalıştır** (yukarıdaki çizim).
+3. Framecrew klasörünü seç ya da yeni ofis kurdur. Yeni ofis için Node.js 22 (ya da üstü) ve Git gerekir; uygulama ikisini de denetler ve indirme sayfalarını açar.
+
+**Bilmen gerekenler**
+
+- Pencereyi kapatınca uygulama saatin yanında kalır. Çıkmak için simgenin menüsünü kullan.
+- Çıkarken yalnızca süren iş varsa ofis için soru sorar. İş yoksa kendi açtığı ofisleri kapatır, önceden açık olana dokunmaz.
+- Ayarlar'dan birden fazla ofis klasörü eklenebilir (menü Alt tuşuyla açılır). Açık olan hepsinin onayları bildirilir.
+- Uygulama ve ofis ayrı güncellenir; ikisi de yalnızca sen isteyince ve render sürmüyorken. Kendi değişikliklerin ofis güncellemesiyle çakışırsa hiçbir şey değiştirilmez, dosyalar listelenir.
+- Uygulamayı kaldırmak ofis klasörlerine dokunmaz.
+
+## License
+
+MIT
