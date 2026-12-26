@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { isChatTool, type ChatTool } from '../shared/chat';
+import { chatFont, isChatFont, isChatTool, type ChatTool } from '../shared/chat';
 import { isTheme, type Theme } from '../shared/officeBar';
 import { isLang, type Lang } from '../shared/strings';
 
@@ -13,6 +13,7 @@ export interface Settings {
   theme: Theme;
   chatOpen: boolean;
   chatWidth: number;
+  chatFont: number;
   /** The tool shown last in the chat panel. */
   chatTool: ChatTool;
   /** The user was told once that closing the window leaves the app in the tray. */
@@ -32,6 +33,7 @@ export function readSettings(file: string): Settings {
     theme: isTheme(saved.theme) ? saved.theme : 'auto',
     chatOpen: saved.chatOpen === true,
     chatWidth: typeof saved.chatWidth === 'number' && Number.isFinite(saved.chatWidth) ? saved.chatWidth : 560,
+    chatFont: isChatFont(saved.chatFont) ? saved.chatFont : chatFont.normal,
     chatTool: isChatTool(saved.chatTool) ? saved.chatTool : 'claude',
     trayHintShown: saved.trayHintShown === true,
   };

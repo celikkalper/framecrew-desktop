@@ -2,7 +2,7 @@ import { Menu, Notification, app, dialog, ipcMain, session, shell, type BrowserW
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { Action, AppState, FolderInfo, Requirements, StartState } from '../shared/appState';
-import { chatToolNames, chatTools, isChatTool, type ChatState, type ChatTool } from '../shared/chat';
+import { chatToolNames, chatTools, isChatFont, isChatTool, type ChatState, type ChatTool } from '../shared/chat';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isLang, strings, type Lang } from '../shared/strings';
 import { AppUpdater } from './appUpdater';
@@ -74,7 +74,7 @@ function run() {
   /** The chat belongs to the shown office, so it is not there while none is chosen or a new one is being set up. */
   const chatShown = () => settings.chatOpen && current() !== null && !['choose', 'installing', 'preparing'].includes(start.phase);
   const chatState = (): ChatState => ({
-    open: chatShown(), tool: settings.chatTool,
+    open: chatShown(), tool: settings.chatTool, font: settings.chatFont,
     tools: chatTools.map((id) => {
       const folder = current()?.folder;
       const session = folder ? chats.of(folder, id) : null;
@@ -429,6 +429,7 @@ function run() {
     checkTools: async () => { await refreshPath(); lookForTools(); refresh(); },
     toolPage: (value) => (isChatTool(value) ? shell.openExternal(toolPages[value]) : undefined),
     chatWidth: (value) => { if (typeof value === 'number' && value > 0 && value < 10_000) { save({ chatWidth: Math.round(value) }); refresh(); } },
+    chatFont: (value) => { if (isChatFont(value)) { save({ chatFont: value }); refresh(); } },
     setOpenAtLogin: (value) => {
       if (app.isPackaged && typeof value === 'boolean') app.setLoginItemSettings({ openAtLogin: value, args: loginArguments });
       refresh();

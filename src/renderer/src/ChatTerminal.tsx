@@ -3,20 +3,46 @@ import { FitAddon } from '@xterm/addon-fit';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { send } from './chatSend';
 
 /** Dark by day too: the tools choose their colours for a dark terminal unless they are told otherwise. */
 const colours = { background: '#0b222a', foreground: '#f1f7f5', cursor: '#f1f7f5', cursorAccent: '#0b222a', selectionBackground: '#346270' };
 /** The main process gives only web and mail addresses to the browser. */
 const openLink = (_event: MouseEvent, address: string) => { window.open(address); };
 
+/** What the box under the terminal can do with the tool. */
+export interface ToolHandle { send(text: string): Promise<boolean>; press(key: 'up' | 'down' | 'enter' | 'escape'): void }
+
+const screenOf = ({ buffer: { active }, rows }: Terminal) => Array.from({ length: rows }, (_, row) => active.getLine(active.baseY + row)?.translateToString(true) ?? '').join('\n');
+
 /** Shows one running tool. */
-export function ChatTerminal({ session, label }: { session: number; label: string }) {
+export function ChatTerminal({ session, label, font, ref }: { session: number; label: string; font: number; ref?: Ref<ToolHandle> }) {
   const place = useRef<HTMLDivElement>(null);
+  const shown = useRef<{ terminal: Terminal; fit: FitAddon } | null>(null);
+  const size = useRef(font);
+  useImperativeHandle(ref, () => ({
+    async send(text) {
+      const terminal = shown.current?.terminal;
+      if (!terminal) return false;
+      terminal.scrollToBottom();
+      return send({ screen: () => screenOf(terminal), paste: (part) => terminal.paste(part), lines: () => terminal.modes.bracketedPasteMode, write: (data) => window.chat.input(session, data) }, text);
+    },
+    press(key) {
+      const arrow = shown.current?.terminal.modes.applicationCursorKeysMode ? '\u001bO' : '\u001b[';
+      window.chat.input(session, { up: `${arrow}A`, down: `${arrow}B`, enter: '\r', escape: '\u001b' }[key]);
+    },
+  }), [session]);
+  useEffect(() => {
+    size.current = font;
+    if (!shown.current) return;
+    shown.current.terminal.options.fontSize = font;
+    shown.current.fit.fit();
+  }, [font]);
   useEffect(() => {
     const { chat } = window;
     const terminal = new Terminal({
-      theme: colours, fontFamily: '"Cascadia Mono", Consolas, monospace', fontSize: 13, lineHeight: 1.15, scrollback: 5000, minimumContrastRatio: 4.5,
+      theme: colours, fontFamily: '"Cascadia Mono", Consolas, monospace', fontSize: size.current, lineHeight: 1.15, scrollback: 5000, minimumContrastRatio: 4.5,
       allowProposedApi: true, linkHandler: { activate: openLink },
     });
     const fit = new FitAddon();
@@ -25,6 +51,7 @@ export function ChatTerminal({ session, label }: { session: number; label: strin
     terminal.unicode.activeVersion = '11';
     terminal.loadAddon(new WebLinksAddon(openLink));
     terminal.open(place.current!);
+    shown.current = { terminal, fit };
     terminal.textarea?.setAttribute('aria-label', label);
 
     terminal.attachCustomKeyEventHandler((event) => {
@@ -59,10 +86,7 @@ export function ChatTerminal({ session, label }: { session: number; label: strin
     fit.fit();
     chat.resize(session, terminal.cols, terminal.rows);
     chat.attach(session);
-    terminal.focus();
-    const focus = () => terminal.focus();
-    window.addEventListener('focus', focus);
-    return () => { window.removeEventListener('focus', focus); watch.disconnect(); stop(); typed.dispose(); sized.dispose(); terminal.dispose(); };
+    return () => { shown.current = null; watch.disconnect(); stop(); typed.dispose(); sized.dispose(); terminal.dispose(); };
   }, [session, label]);
   return <div ref={place} className="h-full overflow-hidden" />;
 }

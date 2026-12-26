@@ -44,7 +44,7 @@ export interface AppState {
 export type Action =
   | 'chooseFolder' | 'installOffice' | 'startOffice' | 'openLog' | 'checkRequirements' | 'getNode' | 'getGit'
   | 'showFolder' | 'removeFolder' | 'updateOffice' | 'checkAppUpdate' | 'updateApp' | 'setLang' | 'setTheme' | 'openSettings' | 'officesMenu' | 'setOpenAtLogin'
-  | 'closeChat' | 'showChat' | 'newChat' | 'continueChat' | 'checkTools' | 'toolPage' | 'chatWidth';
+  | 'closeChat' | 'showChat' | 'newChat' | 'continueChat' | 'checkTools' | 'toolPage' | 'chatWidth' | 'chatFont';
 
 /** The narrow bridge of the app's own pages; the office page gets nothing. */
 export interface DesktopBridge {

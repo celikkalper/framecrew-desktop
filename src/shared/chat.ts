@@ -13,7 +13,10 @@ export interface ChatToolState {
   session: number | null;
   running: boolean;
 }
-export interface ChatState { open: boolean; tool: ChatTool; tools: ChatToolState[] }
+export interface ChatState { open: boolean; tool: ChatTool; font: number; tools: ChatToolState[] }
+/** Size of the letters in the chat, in pixels. */
+export const chatFont = { min: 10, normal: 13, max: 22 };
+export const isChatFont = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= chatFont.min && Number(value) <= chatFont.max;
 
 export interface ChatOutput {
   session: number;

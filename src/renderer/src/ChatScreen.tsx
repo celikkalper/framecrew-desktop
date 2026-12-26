@@ -1,7 +1,8 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
-import { chatToolNames, type ChatToolState } from '../../shared/chat';
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { chatToolNames, type ChatTool, type ChatToolState } from '../../shared/chat';
 import { strings, type Lang } from '../../shared/strings';
-import { ChatTerminal } from './ChatTerminal';
+import { ChatBox } from './ChatBox';
+import { ChatTerminal, type ToolHandle } from './ChatTerminal';
 import { useAppState } from './useAppState';
 import { Button } from '@/components/ui/button';
 
@@ -40,7 +41,10 @@ function Welcome({ tool, lang }: { tool: ChatToolState; lang: Lang }) {
     <div className="grid h-full place-items-center overflow-auto p-4">
       <section className="w-full max-w-sm rounded-xl border bg-card p-5">
         <h2 className="text-base font-semibold">{name}</h2>
-        <p className="mt-1 mb-4 text-[13px] text-muted-foreground">{tool.installed ? s.chatIntro(name) : s.toolMissing(name)}</p>
+        <div className="mt-1 mb-4 grid gap-1.5 text-[13px] text-muted-foreground">
+          <p>{tool.installed ? s.chatIntro(name) : s.toolMissing(name)}</p>
+          {tool.installed && <p>{s.chatSignIn}</p>}
+        </div>
         {tool.installed ? <>
           {tool.setup === 'chat' && <p className="mb-4 rounded-md bg-cell p-2.5 text-[13px]">{s.chatFirst}</p>}
           <Begin tool={tool} lang={lang} />
@@ -57,6 +61,8 @@ function Welcome({ tool, lang }: { tool: ChatToolState; lang: Lang }) {
 
 export function ChatScreen() {
   const state = useAppState();
+  const terminal = useRef<ToolHandle>(null);
+  const [drafts, setDrafts] = useState<Partial<Record<ChatTool, string>>>({});
   if (!state) return null;
   const { lang, chat } = state;
   const s = strings[lang];
@@ -81,7 +87,8 @@ export function ChatScreen() {
           </div>
         </header>
         {tool.session === null ? <Welcome tool={tool} lang={lang} /> : <>
-          <div className="flex-1 overflow-hidden bg-[#0b222a] py-2 pl-2"><ChatTerminal key={tool.session} session={tool.session} label={chatToolNames[tool.id]} /></div>
+          <div className="flex-1 overflow-hidden bg-[#0b222a] py-2 pl-2"><ChatTerminal key={tool.session} ref={terminal} session={tool.session} label={chatToolNames[tool.id]} font={chat.font} /></div>
+          {tool.running && <ChatBox key={tool.id} tool={tool} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.id] ?? ''} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.id]: text }))} />}
           {!tool.running && <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-card p-2.5"><p className="text-[13px]">{s.chatEnded}</p><Begin tool={tool} lang={lang} /></div>}
         </>}
       </main>
