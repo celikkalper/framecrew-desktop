@@ -1,5 +1,5 @@
 appId: com.celikkalper.framecrew-desktop
-productName: Framecrew Desktop
+productName: FrameCrew Desktop
 copyright: MIT, Alper Çelik
 directories:
   output: dist
@@ -18,7 +18,7 @@ nsis:
   # For this user only, without administrator rights and without questions.
   oneClick: true
   perMachine: false
-  artifactName: Framecrew-Desktop-Setup-${version}.${ext}
+  artifactName: FrameCrew-Desktop-Setup-${version}.${ext}
   installerLanguages: [en_US, tr_TR]
   include: build/installer.nsh
   deleteAppDataOnUninstall: false

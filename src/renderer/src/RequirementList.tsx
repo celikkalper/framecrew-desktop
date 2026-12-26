@@ -15,7 +15,7 @@ export function RequirementList({ requirements, s }: { requirements: Requirement
       <ul className="divide-y rounded-md border text-[13px]">
         {rows.map(({ name, ok, version, needed, get }) => (
           <li key={name} className="flex min-h-11 items-center justify-between gap-3 px-3 py-1.5">
-            <span><span className="font-medium">{ok ? name : needed}</span> <span className={ok ? 'text-pass' : 'text-primary'}>{ok ? s.found(version!) : version ? s.oldVersion(version) : s.notFound}</span></span>
+            <span><span className="font-medium">{ok ? name : needed}</span> <span className={ok ? 'text-pass' : 'text-danger'}>{ok ? s.found(version!) : version ? s.oldVersion(version) : s.notFound}</span></span>
             {!ok && <Button size="xs" onClick={() => void window.desktop.act(get)}>{s.download}</Button>}
           </li>
         ))}

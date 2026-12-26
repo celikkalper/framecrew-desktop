@@ -27,13 +27,13 @@ export function StartScreen() {
 
   return (
     <main className="grid min-h-screen place-items-center p-6">
-      <nav className="fixed top-3 right-3 flex gap-2">
+      <nav className="fixed top-3 right-3 flex gap-2 [&_[data-variant=outline]]:bg-card">
         <Button onClick={() => void act('openSettings')}>{s.settings}</Button>
-        <Button variant={appUpdate.status === 'ready' ? 'default' : 'outline'} onClick={() => void act('updateApp')}>{appUpdate.status === 'ready' ? s.updateReady(appUpdate.version ?? '') : s.update}</Button>
+        <Button variant={appUpdate.status === 'ready' ? 'strong' : 'outline'} onClick={() => void act('updateApp')}>{appUpdate.status === 'ready' ? s.updateReady(appUpdate.version ?? '') : s.update}</Button>
         <Button aria-haspopup="menu" onClick={({ currentTarget }) => { const { left, bottom } = currentTarget.getBoundingClientRect(); void act('officesMenu', { x: left, y: bottom + 4 }); }}>{s.offices}</Button>
       </nav>
       <section className="w-full max-w-md rounded-xl border bg-card p-6" aria-live="polite">
-        <Logo className={`size-9 text-primary ${working ? 'animate-pulse' : ''}`} />
+        <Logo className={`size-9 ${working ? 'animate-pulse' : ''}`} />
         <h1 className="mt-4 text-lg font-semibold">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{body}</p>
         {working && progress && <p className="mt-3 truncate font-mono text-xs text-muted-foreground" title={progress}>{progress}</p>}
@@ -42,8 +42,8 @@ export function StartScreen() {
         {(phase === 'choose' || problem === 'noNode') && <RequirementList requirements={requirements} s={s} />}
         {!working && (
           <div className="mt-5 flex flex-wrap gap-2">
-            {canStart && <Button variant="default" onClick={() => void act('startOffice')}>{phase === 'closed' ? s.startButton : s.retry}</Button>}
-            <Button variant={canStart ? 'outline' : 'default'} onClick={() => void act('chooseFolder')}>{phase === 'choose' ? s.existing : s.otherFolder}</Button>
+            {canStart && <Button variant="strong" onClick={() => void act('startOffice')}>{phase === 'closed' ? s.startButton : s.retry}</Button>}
+            <Button variant={canStart ? 'outline' : 'strong'} onClick={() => void act('chooseFolder')}>{phase === 'choose' ? s.existing : s.otherFolder}</Button>
             {(phase === 'choose' || problem === 'installFailed') && <Button disabled={phase === 'choose' && !ready} onClick={() => void act('installOffice')}>{problem === 'installFailed' ? s.retry : s.installNew}</Button>}
             {problem === 'failed' && <Button onClick={() => void act('openLog')}>{s.openLog}</Button>}
           </div>

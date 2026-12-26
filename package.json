@@ -1,8 +1,8 @@
 {
   "name": "framecrew-desktop",
-  "productName": "Framecrew Desktop",
-  "version": "0.2.3",
-  "description": "Opens the Framecrew office in a window of its own, keeps it in the tray and tells you when an approval is waiting.",
+  "productName": "FrameCrew Desktop",
+  "version": "0.2.4",
+  "description": "Opens the FrameCrew office in a window of its own, keeps it in the tray and tells you when an approval is waiting.",
   "license": "MIT",
   "private": true,
   "type": "module",

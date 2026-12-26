@@ -1,14 +1,14 @@
-# Framecrew Desktop
+# FrameCrew Desktop
 
-Opens the [Framecrew](https://github.com/celikkalper/framecrew) office in a window of its own, keeps it in the tray and tells you when an approval is waiting. The office itself stays in its own folder; using it in the browser keeps working.
+Opens the [FrameCrew](https://github.com/celikkalper/framecrew) office in a window of its own, keeps it in the tray and tells you when an approval is waiting. The office itself stays in its own folder; using it in the browser keeps working.
 
 [Türkçe](#türkçe)
 
 ## Install (Windows 10/11, 64 bit)
 
-1. Download `Framecrew-Desktop-Setup-x.y.z.exe` from [Releases](https://github.com/celikkalper/framecrew-desktop/releases) and open it. No administrator rights are needed.
+1. Download `FrameCrew-Desktop-Setup-x.y.z.exe` from [Releases](https://github.com/celikkalper/framecrew-desktop/releases) and open it. No administrator rights are needed.
 2. The app is not signed, so Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
-3. Choose your Framecrew folder, or let the app set up a new office. For a new one, Node.js 22 (or newer) and Git are needed; the app checks both and opens their download pages.
+3. Choose your FrameCrew folder, or let the app set up a new office. For a new one, Node.js 22 (or newer) and Git are needed; the app checks both and opens their download pages.
 
 ![Drawing of the Windows warning: 1. More info, 2. Run anyway](docs/unknown-publisher.svg)
 
@@ -30,13 +30,13 @@ A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the insta
 
 ## Türkçe
 
-[Framecrew](https://github.com/celikkalper/framecrew) ofisini kendi penceresinde açar, saatin yanında açık kalır ve onay beklerken haber verir. Ofis kendi klasöründe kalır; tarayıcıdan kullanım aynen sürer.
+[FrameCrew](https://github.com/celikkalper/framecrew) ofisini kendi penceresinde açar, saatin yanında açık kalır ve onay beklerken haber verir. Ofis kendi klasöründe kalır; tarayıcıdan kullanım aynen sürer.
 
 **Kurulum (Windows 10/11, 64 bit)**
 
-1. [Releases](https://github.com/celikkalper/framecrew-desktop/releases) sayfasından `Framecrew-Desktop-Setup-x.y.z.exe` dosyasını indirip aç. Yönetici izni gerekmez.
+1. [Releases](https://github.com/celikkalper/framecrew-desktop/releases) sayfasından `FrameCrew-Desktop-Setup-x.y.z.exe` dosyasını indirip aç. Yönetici izni gerekmez.
 2. Uygulama imzalı değildir, bu yüzden Windows "bilinmeyen yayıncı" uyarısı gösterebilir: **Ek bilgi**, sonra **Yine de çalıştır** (yukarıdaki çizim).
-3. Framecrew klasörünü seç ya da yeni ofis kurdur. Yeni ofis için Node.js 22 (ya da üstü) ve Git gerekir; uygulama ikisini de denetler ve indirme sayfalarını açar.
+3. FrameCrew klasörünü seç ya da yeni ofis kurdur. Yeni ofis için Node.js 22 (ya da üstü) ve Git gerekir; uygulama ikisini de denetler ve indirme sayfalarını açar.
 
 **Bilmen gerekenler**
 

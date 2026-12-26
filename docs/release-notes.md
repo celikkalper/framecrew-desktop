@@ -1,4 +1,4 @@
-Windows 10/11 (64 bit): **Framecrew-Desktop-Setup-x.y.z.exe**
+Windows 10/11 (64 bit): **FrameCrew-Desktop-Setup-x.y.z.exe**
 
 **Türkçe:** Uygulama imzalı değildir, bu yüzden Windows "bilinmeyen yayıncı" uyarısı gösterebilir. Dosyayı bu sayfadan indirdiysen **Ek bilgi**, sonra **Yine de çalıştır** düğmesine bas.
 

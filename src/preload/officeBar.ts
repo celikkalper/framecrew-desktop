@@ -27,6 +27,8 @@ export function addOfficeBar() {
   const buttons = new Map(order.map((name) => {
     const button = document.createElement('button');
     button.type = 'button';
+    // The office colours the buttons of this row by this name.
+    button.dataset.slot = 'button';
     button.append(document.createElement('span'));
     if (name === 'offices') { button.setAttribute('aria-haspopup', 'menu'); button.append(arrow()); }
     button.addEventListener('click', (event) => {
@@ -55,7 +57,7 @@ export function addOfficeBar() {
   function show(next: OfficeBar) {
     bar = next;
     for (const [name, button] of buttons) button.firstElementChild!.textContent = next.labels[name];
-    Object.assign(buttons.get('update')!.style, next.updateReady ? { background: 'var(--primary)', color: 'var(--primary-foreground)' } : { background: '', color: '' });
+    Object.assign(buttons.get('update')!.style, next.updateReady ? { background: 'var(--foreground)', color: 'var(--background)' } : { background: '', color: '' });
     place();
     setTime();
   }

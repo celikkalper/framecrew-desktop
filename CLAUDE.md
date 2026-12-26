@@ -1,4 +1,4 @@
-# Framecrew Desktop
+# FrameCrew Desktop
 
 Electron + TypeScript app that shows the office of a `celikkalper/framecrew` folder in its own window. The office is not copied or rewritten here.
 

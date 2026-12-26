@@ -60,11 +60,11 @@ export function SettingsScreen() {
       <Section title={s.updates}>
         <div className="grid gap-3">
           <Row title={`${s.thisApp} ${appVersion}`} note={appNote[appUpdate.status]}>
-            {appUpdate.status === 'ready' ? <Button variant="default" disabled={busy} onClick={() => void act('updateApp')}>{s.update}</Button>
+            {appUpdate.status === 'ready' ? <Button variant="strong" disabled={busy} onClick={() => void act('updateApp')}>{s.update}</Button>
               : <Button disabled={['unavailable', 'checking', 'downloading'].includes(appUpdate.status)} onClick={() => void act('checkAppUpdate')}>{s.checkUpdate}</Button>}
           </Row>
           {shown && <Row title={`${s.shownOffice} ${shown.version ?? ''}`} note={shown.newVersion ? s.newVersion(shown.newVersion) : shown.name}>
-            <Button variant={shown.newVersion ? 'default' : 'outline'} disabled={busy} onClick={() => void act('updateOffice')}>{s.updateOffice}</Button>
+            <Button variant={shown.newVersion ? 'strong' : 'outline'} disabled={busy} onClick={() => void act('updateOffice')}>{s.updateOffice}</Button>
           </Row>}
         </div>
       </Section>
@@ -80,7 +80,7 @@ export function SettingsScreen() {
       </Section>
       <Section title={s.startup}>
         <label className="flex items-start gap-2.5 text-[13px]">
-          <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={openAtLogin} disabled={!installed} onChange={(event) => void act('setOpenAtLogin', event.target.checked)} />
+          <input type="checkbox" className="mt-0.5 size-4 accent-pass" checked={openAtLogin} disabled={!installed} onChange={(event) => void act('setOpenAtLogin', event.target.checked)} />
           <span><span className="font-medium">{s.openAtLogin}</span><br /><span className="text-muted-foreground">{installed ? s.openAtLoginHint : s.onlyInstalled}</span></span>
         </label>
       </Section>
