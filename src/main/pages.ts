@@ -12,7 +12,7 @@ export const isOwnPage = (url: string | undefined) => url !== undefined && url.s
 /** A window that shows only what `belongs` allows; every other link goes to the user's browser. */
 export function createWindow(options: BrowserWindowConstructorOptions, belongs: (url: string) => boolean): BrowserWindow {
   const window = new BrowserWindow({
-    show: false, backgroundColor: '#a9d5d8', icon: resource('icon.png'), autoHideMenuBar: true, ...options,
+    show: false, backgroundColor: '#a9d5d8', icon: resource('icon.png'), ...options,
     webPreferences: { preload: path.join(import.meta.dirname, '../preload/index.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const outside = (url: string) => { if (opensInBrowser(url)) void shell.openExternal(url); };

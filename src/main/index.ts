@@ -277,11 +277,13 @@ function run() {
 
   function buildMenu(folders: FolderInfo[]) {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { label: 'Framecrew', submenu: [
+      // Without a submenu it is a button on the bar.
+      { label: text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
+      { label: text().offices, submenu: [
         ...folderMenu(folders, (folder) => void showFolder(folder)),
         ...(folders.length ? [{ type: 'separator' as const }] : []),
         { label: text().addFolder, click: () => void chooseFolder() },
-        { label: text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
+        { label: text().updateOffice, enabled: folders.length > 0, click: () => void updateCurrent() },
         { label: text().openLog, click: () => void openLog() },
         { type: 'separator' },
         { label: text().quit, accelerator: 'CmdOrCtrl+Q', click: () => void quit() },
