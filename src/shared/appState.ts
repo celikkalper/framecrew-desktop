@@ -14,7 +14,7 @@ export interface StartState {
 }
 
 export interface FolderInfo { folder: string; name: string; current: boolean; open: boolean; version: string | null; waiting: number; newVersion: string | null }
-export interface AppUpdate { status: 'unavailable' | 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'failed'; version?: string; percent?: number }
+export interface AppUpdate { status: 'unavailable' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'failed'; version?: string; percent?: number }
 
 export interface AppState {
   start: StartState;

@@ -26,7 +26,7 @@ export function SettingsScreen() {
   const busy = start.phase === 'installing' || start.phase === 'updating';
   const shown = folders.find(({ current }) => current);
   const appNote: Record<AppUpdate['status'], string> = {
-    unavailable: s.onlyInstalled, idle: '', checking: s.lookingForUpdate, current: s.upToDate, available: s.newVersion(appUpdate.version ?? ''),
+    unavailable: s.onlyInstalled, idle: '', checking: s.lookingForUpdate, current: s.upToDate, ready: s.appReady(appUpdate.version ?? ''),
     downloading: s.downloading(appUpdate.percent ?? 0), failed: s.updateFailed,
   };
 
@@ -60,7 +60,7 @@ export function SettingsScreen() {
       <Section title={s.updates}>
         <div className="grid gap-3">
           <Row title={`${s.thisApp} ${appVersion}`} note={appNote[appUpdate.status]}>
-            {appUpdate.status === 'available' ? <Button variant="default" disabled={busy} onClick={() => void act('updateApp')}>{s.update}</Button>
+            {appUpdate.status === 'ready' ? <Button variant="default" disabled={busy} onClick={() => void act('updateApp')}>{s.update}</Button>
               : <Button disabled={['unavailable', 'checking', 'downloading'].includes(appUpdate.status)} onClick={() => void act('checkAppUpdate')}>{s.checkUpdate}</Button>}
           </Row>
           {shown && <Row title={`${s.shownOffice} ${shown.version ?? ''}`} note={shown.newVersion ? s.newVersion(shown.newVersion) : shown.name}>

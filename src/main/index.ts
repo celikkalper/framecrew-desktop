@@ -53,7 +53,13 @@ function run() {
     show: () => view.bringForward(), showFolder: (folder) => { view.bringForward(); void showFolder(folder); },
     settings: () => openSettings(), openLog: () => void openLog(), quit: () => void quit(),
   });
-  const updater = new AppUpdater(app.isPackaged, () => refresh());
+  // Kept here, otherwise it is garbage collected and its click is lost.
+  let updateNotice: Notification | undefined;
+  const updater = new AppUpdater(app.isPackaged, () => refresh(), (version) => {
+    updateNotice = new Notification({ title: text().appReady(version), body: text().appReadyHint });
+    updateNotice.on('click', () => { view.bringForward(); void updateApp(); });
+    updateNotice.show();
+  });
 
   const folderInfo = (): FolderInfo[] => [...connections.values()].map(({ folder, name, office, approvals }) => ({
     folder, name, current: folder === settings.officeFolder, open: office !== null, version: versionOf(folder), waiting: approvals.count, newVersion: approvals.newVersion,
@@ -68,7 +74,7 @@ function run() {
     if (quitting) return;
     const state = appState();
     // Menus are made again only when something in them changed: an open one would close.
-    const key = JSON.stringify([state.lang, state.folders]);
+    const key = JSON.stringify([state.lang, state.folders, state.appUpdate.status]);
     if (key !== menusFor) { menusFor = key; tray.update(text(), state.folders); buildMenu(state.folders); }
     settingsWindow?.setTitle(text().settings);
     // The office page gets no messages from the app.
@@ -207,17 +213,20 @@ function run() {
     await tell({ type: ok ? 'info' : 'warning', message: ok ? text().updateDone : text().updateStopped, detail: report });
   }
 
+  /** The Update button: installs what is downloaded, or looks for a new version and says what it found. */
   async function updateApp() {
     if (busy) return;
-    const { version } = updater.state;
+    if (updater.state.status !== 'ready') {
+      await updater.check();
+      const { status, version = '', percent = 0 } = updater.state;
+      const message = { unavailable: text().onlyInstalled, idle: text().upToDate, checking: text().lookingForUpdate, current: text().appCurrent(app.getVersion()),
+        downloading: text().appDownloading(version, percent), ready: '', failed: text().updateFailed }[status];
+      if (message) { await tell({ type: status === 'failed' ? 'warning' : 'info', message }); return; }
+    }
     const video = rendering();
     if (video) { await tell({ type: 'info', message: text().renderRuns(video) }); return; }
-    if (!(await updater.download())) return;
-    // A render may have begun during the download, and only the user decides about the restart.
-    const later = rendering();
-    if (later) { updater.waitAgain(version); await tell({ type: 'info', message: text().renderRuns(later) }); return; }
-    const { response } = await tell({ type: 'question', message: text().appReady(version ?? ''), detail: text().appReadyText, buttons: [text().restartNow, text().later], cancelId: 1 });
-    if (response !== 0) { updater.waitAgain(version); return; }
+    const { response } = await tell({ type: 'question', message: text().appReady(updater.state.version ?? ''), detail: text().appReadyText, buttons: [text().restartNow, text().later], cancelId: 1 });
+    if (response !== 0 || busy) return;
     prepareToLeave();
     updater.install();
   }
@@ -244,7 +253,7 @@ function run() {
     updater.stop();
     for (const connection of connections.values()) connection.stop();
   };
-  const leave = () => { prepareToLeave(); app.quit(); };
+  const leave = () => { prepareToLeave(); updater.installOnQuit(rendering() === null); app.quit(); };
 
   /** Asks about the office only when work is going on. Otherwise offices this app opened are closed, and one that was open already is left alone. */
   async function quit() {
@@ -279,6 +288,7 @@ function run() {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       // Without a submenu it is a button on the bar.
       { label: text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
+      { label: updater.state.status === 'ready' ? text().updateReady(updater.state.version ?? '') : text().update, click: () => void updateApp() },
       { label: text().offices, submenu: [
         ...folderMenu(folders, (folder) => void showFolder(folder)),
         ...(folders.length ? [{ type: 'separator' as const }] : []),

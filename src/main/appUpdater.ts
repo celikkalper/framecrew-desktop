@@ -1,23 +1,27 @@
 import updater from 'electron-updater';
 import type { AppUpdate } from '../shared/appState';
 
-const every = 6 * 60 * 60_000;
+const every = 3 * 60 * 60_000;
 
-/** New versions of this app, from the releases of its repository. Nothing is downloaded or installed before the user asks. */
+/**
+ * New versions of this app, from the releases of its repository. They are looked for and downloaded in the background;
+ * the user installs one with a click, or it is installed when the app is quit.
+ */
 export class AppUpdater {
   state: AppUpdate;
   private timer: NodeJS.Timeout | undefined;
 
-  constructor(installed: boolean, private onChange: () => void) {
+  constructor(installed: boolean, private onChange: () => void, private onReady: (version: string) => void) {
     this.state = { status: installed ? 'idle' : 'unavailable' };
     if (!installed) return;
     const { autoUpdater } = updater;
-    autoUpdater.autoDownload = false;
-    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.logger = null;
-    autoUpdater.on('update-available', ({ version }) => this.set({ status: 'available', version }));
+    autoUpdater.on('update-available', ({ version }) => this.set({ status: 'downloading', version, percent: 0 }));
     autoUpdater.on('update-not-available', () => this.set({ status: 'current' }));
     autoUpdater.on('download-progress', ({ percent }) => this.set({ ...this.state, status: 'downloading', percent: Math.round(percent) }));
+    autoUpdater.on('update-downloaded', ({ version }) => { this.set({ status: 'ready', version }); this.onReady(version); });
     autoUpdater.on('error', (error) => { console.error(error); this.set({ status: 'failed' }); });
   }
 
@@ -28,22 +32,21 @@ export class AppUpdater {
   }
   stop() { clearInterval(this.timer); }
 
+  /** Ends when it is known whether there is a new version; the download then goes on by itself. */
   async check() {
-    if (['unavailable', 'checking', 'downloading'].includes(this.state.status)) return;
+    if (['unavailable', 'checking', 'downloading', 'ready'].includes(this.state.status)) return;
     this.set({ status: 'checking' });
-    try { await updater.autoUpdater.checkForUpdates(); } catch { this.set({ status: 'failed' }); }
+    try {
+      const result = await updater.autoUpdater.checkForUpdates();
+      // A failed download is reported by the 'error' event.
+      result?.downloadPromise?.catch(() => {});
+    } catch { this.set({ status: 'failed' }); }
   }
-
-  /** True when the new version is ready to be installed. */
-  async download(): Promise<boolean> {
-    if (this.state.status !== 'available') return false;
-    this.set({ ...this.state, status: 'downloading', percent: 0 });
-    try { await updater.autoUpdater.downloadUpdate(); return true; } catch { this.set({ status: 'failed' }); return false; }
-  }
-  waitAgain(version?: string) { this.set({ status: 'available', version }); }
 
   /** Closes the app, installs and opens it again. */
   install() { updater.autoUpdater.quitAndInstall(true, true); }
+  /** Whether quitting may install the downloaded version. */
+  installOnQuit(allowed: boolean) { updater.autoUpdater.autoInstallOnAppQuit = allowed; }
 
   private set(state: AppUpdate) { this.state = state; this.onChange(); }
 }
