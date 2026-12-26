@@ -20,7 +20,7 @@ Opens the [FrameCrew](https://github.com/celikkalper/framecrew) office in a wind
 - **Settings**, **Update** and **Offices** are in the top row of the office. Language and light or dark theme are in Settings.
 - Several office folders can be added in Settings. Approvals of every open one are announced.
 - The app downloads its new versions by itself. **Update** at the top of the window installs one; otherwise it is installed when you quit the app. The office is updated separately, when you ask. Neither happens while a video renders. If your own changes conflict with an office update, nothing is changed and the files are listed.
-- Uninstalling the app does not touch your office folders.
+- Uninstalling the app removes its settings, caches and downloaded updates too. Your office folders, with your channels and videos, stay; delete them yourself if you no longer want them.
 
 ## Development
 
@@ -45,7 +45,7 @@ A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the insta
 - **Ayarlar**, **Güncelle** ve **Ofisler** ofisin üst satırındadır. Dil ile açık ya da koyu tema Ayarlar'dadır.
 - Ayarlar'dan birden fazla ofis klasörü eklenebilir. Açık olan hepsinin onayları bildirilir.
 - Uygulama yeni sürümünü kendisi indirir. Pencerenin üstündeki **Güncelle** onu kurar; basmazsan uygulamadan çıkınca kurulur. Ofis ayrı, sen isteyince güncellenir. Render sürerken ikisi de yapılmaz. Kendi değişikliklerin ofis güncellemesiyle çakışırsa hiçbir şey değiştirilmez, dosyalar listelenir.
-- Uygulamayı kaldırmak ofis klasörlerine dokunmaz.
+- Uygulamayı kaldırınca ayarları, önbelleği ve indirdiği güncellemeler de silinir. Kanallarının ve videolarının olduğu ofis klasörleri kalır; istemiyorsan onları kendin sil.
 
 ## License
 

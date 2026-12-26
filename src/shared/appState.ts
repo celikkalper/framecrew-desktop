@@ -3,12 +3,17 @@ import type { Lang } from './strings';
 
 export interface Requirements { node: { ok: boolean; version: string | null }; git: { ok: boolean; version: string | null } }
 
+export type InstallStep = 'download' | 'web' | 'server' | 'render' | 'styles' | 'open';
+export interface InstallProgress { step: InstallStep; percent: number }
+
 /** What the start screen shows while the office itself is not on the window. */
 export interface StartState {
   /** 'installing' downloads the office, 'preparing' is its first start, which installs its packages. */
   phase: 'choose' | 'installing' | 'preparing' | 'starting' | 'updating' | 'open' | 'closed' | 'error';
   /** The latest line of the running command, e.g. that packages are being installed. */
   progress?: string;
+  /** How far the installation of a new office is. */
+  install?: InstallProgress;
   problem?: 'notOffice' | 'noNode' | 'failed' | 'installFailed';
   /** The end of the output or of office.log. */
   details?: string;

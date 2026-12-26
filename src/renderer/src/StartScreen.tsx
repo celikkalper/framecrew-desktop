@@ -8,7 +8,7 @@ export function StartScreen() {
   const state = useAppState();
   if (!state) return null;
 
-  const { start: { phase, progress, problem, details }, folder, requirements, lang, appUpdate } = state;
+  const { start: { phase, progress, install, problem, details }, folder, requirements, lang, appUpdate } = state;
   const s = strings[lang];
   const { act } = window.desktop;
   const working = phase === 'starting' || phase === 'preparing' || phase === 'installing' || phase === 'updating' || phase === 'open';
@@ -32,11 +32,19 @@ export function StartScreen() {
         <Button variant={appUpdate.status === 'ready' ? 'strong' : 'outline'} onClick={() => void act('updateApp')}>{appUpdate.status === 'ready' ? s.updateReady(appUpdate.version ?? '') : s.update}</Button>
         <Button aria-haspopup="menu" onClick={({ currentTarget }) => { const { left, bottom } = currentTarget.getBoundingClientRect(); void act('officesMenu', { x: left, y: bottom + 4 }); }}>{s.offices}</Button>
       </nav>
-      <section className="w-full max-w-md rounded-xl border bg-card p-6" aria-live="polite">
+      <section className="w-full max-w-md rounded-xl border bg-card p-6" aria-live={install ? 'off' : 'polite'}>
         <Logo className={`size-9 ${working ? 'animate-pulse' : ''}`} />
         <h1 className="mt-4 text-lg font-semibold">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{body}</p>
-        {working && progress && <p className="mt-3 truncate font-mono text-xs text-muted-foreground" title={progress}>{progress}</p>}
+        {working && install && (
+          <div className="mt-4">
+            <div className="flex justify-between gap-3 text-[13px]"><span>{s.installSteps[install.step]}</span><span className="font-semibold tabular-nums">{s.percent(install.percent)}</span></div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-selected" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={install.percent} aria-valuetext={`${s.installSteps[install.step]}, ${s.percent(install.percent)}`}>
+              <div className="h-full rounded-full bg-pass transition-[width] duration-500" style={{ width: `${install.percent}%` }} />
+            </div>
+          </div>
+        )}
+        {working && progress && !install && <p className="mt-3 truncate font-mono text-xs text-muted-foreground" title={progress}>{progress}</p>}
         {folder && phase !== 'choose' && phase !== 'installing' && problem !== 'installFailed' && <p className="mt-3 truncate rounded-md bg-muted px-2.5 py-1.5 font-mono text-xs" title={folder}>{folder}</p>}
         {details && <pre className="mt-3 max-h-48 overflow-auto rounded-md bg-muted p-2.5 font-mono text-xs whitespace-pre-wrap">{details}</pre>}
         {(phase === 'choose' || problem === 'noNode') && <RequirementList requirements={requirements} s={s} />}

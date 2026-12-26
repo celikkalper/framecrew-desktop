@@ -8,6 +8,7 @@ import { AppUpdater } from './appUpdater';
 import { ApprovalNotifications } from './notifications';
 import { OfficeConnection } from './officeConnection';
 import { ongoingWork } from './officeEvents';
+import { downloadProgress, packageProgress, progressAt } from './installProgress';
 import { downloadOffice, hasPackages, placeFor } from './officeInstaller';
 import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, samePath, saveLanguage, startOffice } from './officeProcess';
 import { isOlder, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
@@ -148,8 +149,15 @@ function run() {
       if (response === 0) return updateCurrent();
     }
     const phase = hasPackages(folder) ? 'starting' : 'preparing';
-    await showStart({ phase });
-    const result = await startOffice(folder, (line) => { if (connection === current() && start.phase === phase) progress(line); });
+    await showStart(phase === 'preparing' ? { phase, install: progressAt('web', 0) } : { phase });
+    const shown = () => connection === current() && start.phase === phase;
+    const installed = packageProgress(folder);
+    const looking = phase === 'preparing' ? setInterval(() => {
+      const install = installed();
+      if (shown() && (install.percent !== start.install?.percent || install.step !== start.install.step)) setStart({ ...start, install });
+    }, 500) : undefined;
+    const result = await startOffice(folder, (line) => { if (shown()) progress(line); });
+    clearInterval(looking);
     // The user went on to another folder meanwhile, or the office answered and is shown already.
     if (result.ok) { connection.startedHere ||= !result.wasOpen; connection.look(); }
     else if (connection === current() && !connection.office) {
@@ -178,8 +186,8 @@ function run() {
     if (!folder) { await tell({ type: 'warning', message: text().placeTaken }); return; }
     if (busy) return;
     busy = true;
-    await showStart({ phase: 'installing' });
-    const { ok, details } = await downloadOffice(folder, progress);
+    await showStart({ phase: 'installing', install: progressAt('download', 0) });
+    const { ok, details } = await downloadOffice(folder, (line) => setStart({ ...start, progress: line, install: downloadProgress(line) ?? start.install! }));
     busy = false;
     if (!ok) { await showStart({ phase: 'error', problem: 'installFailed', details }); return; }
     await showFolder(folder);

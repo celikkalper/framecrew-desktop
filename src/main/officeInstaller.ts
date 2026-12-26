@@ -12,8 +12,8 @@ export function placeFor(chosen: string): string | null {
   return empty(inside) ? inside : null;
 }
 
-/** Without packages the first start installs them, which takes minutes instead of seconds. */
-export const hasPackages = (folder: string) => ['web', 'server'].every((part) => existsSync(path.join(folder, 'apps', part, 'node_modules')));
+/** Without packages the first start installs them, which takes minutes instead of seconds. npm writes this list last, so an installation that was cut off counts as none. */
+export const hasPackages = (folder: string) => ['web', 'server', 'render'].every((part) => existsSync(path.join(folder, 'apps', part, 'node_modules', '.package-lock.json')));
 
 /** Downloads the office. Its packages are installed by its own start command, the first time it opens. */
 export async function downloadOffice(folder: string, onLine: (line: string) => void, source = repository): Promise<{ ok: boolean; details: string }> {

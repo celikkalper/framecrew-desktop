@@ -21,7 +21,8 @@ nsis:
   artifactName: FrameCrew-Desktop-Setup-${version}.${ext}
   installerLanguages: [en_US, tr_TR]
   include: build/installer.nsh
-  deleteAppDataOnUninstall: false
+  # Settings and caches go with the app; an update keeps them. Office folders are never touched.
+  deleteAppDataOnUninstall: true
 # A draft: only Alper makes a release public.
 publish:
   provider: github
