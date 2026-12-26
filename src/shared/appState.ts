@@ -1,3 +1,4 @@
+import type { Point, Theme, TimeOfDay } from './officeBar';
 import type { Lang } from './strings';
 
 export interface Requirements { node: { ok: boolean; version: string | null }; git: { ok: boolean; version: string | null } }
@@ -19,8 +20,9 @@ export interface AppUpdate { status: 'unavailable' | 'idle' | 'checking' | 'curr
 export interface AppState {
   start: StartState;
   lang: Lang;
-  /** Null until the user chose one here: then the app speaks the language of the office. */
-  langChoice: Lang | null;
+  theme: Theme;
+  /** What the theme means now. */
+  time: TimeOfDay;
   folder: string | null;
   folders: FolderInfo[];
   requirements: Requirements | null;
@@ -34,11 +36,11 @@ export interface AppState {
 /** Everything the app's own pages may ask for. The value is checked in the main process. */
 export type Action =
   | 'chooseFolder' | 'installOffice' | 'startOffice' | 'openLog' | 'checkRequirements' | 'getNode' | 'getGit'
-  | 'showFolder' | 'removeFolder' | 'updateOffice' | 'checkAppUpdate' | 'updateApp' | 'setLang' | 'setOpenAtLogin';
+  | 'showFolder' | 'removeFolder' | 'updateOffice' | 'checkAppUpdate' | 'updateApp' | 'setLang' | 'setTheme' | 'openSettings' | 'officesMenu' | 'setOpenAtLogin';
 
 /** The narrow bridge of the app's own pages; the office page gets nothing. */
 export interface DesktopBridge {
   getState(): Promise<AppState>;
   onState(listener: (state: AppState) => void): () => void;
-  act(action: Action, value?: string | boolean): Promise<void>;
+  act(action: Action, value?: string | boolean | Point): Promise<void>;
 }

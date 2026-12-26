@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { lastLines, runCommand } from './command';
 import type { Snapshot } from './officeEvents';
+import type { Lang } from '../shared/strings';
 
 export interface Ports { server: number; web: number }
 export interface RunningOffice { ports: Ports; version: string | null }
@@ -82,6 +83,11 @@ export const readSnapshot = async ({ server }: Ports) => await (await ask(`http:
 /** The language chosen in the office, so the app speaks the same one. */
 export async function readLanguage({ server }: Ports): Promise<unknown> {
   try { return ((await (await ask(`http://127.0.0.1:${server}/config`)).json()) as { language?: unknown }).language; } catch { return null; }
+}
+
+/** Saved the way the office's own switch does it, but also while its page is still loading. */
+export async function saveLanguage({ server }: Ports, language: Lang): Promise<void> {
+  try { await ask(`http://127.0.0.1:${server}/config`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language }) }); } catch { /* the office is closing */ }
 }
 
 /** Closes the office. 'busy': several chats work in it and `force` was not given. */

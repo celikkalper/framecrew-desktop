@@ -8,7 +8,7 @@ export function StartScreen() {
   const state = useAppState();
   if (!state) return null;
 
-  const { start: { phase, progress, problem, details }, folder, requirements, lang } = state;
+  const { start: { phase, progress, problem, details }, folder, requirements, lang, appUpdate } = state;
   const s = strings[lang];
   const { act } = window.desktop;
   const working = phase === 'starting' || phase === 'preparing' || phase === 'installing' || phase === 'updating' || phase === 'open';
@@ -27,6 +27,11 @@ export function StartScreen() {
 
   return (
     <main className="grid min-h-screen place-items-center p-6">
+      <nav className="fixed top-3 right-3 flex gap-2">
+        <Button onClick={() => void act('openSettings')}>{s.settings}</Button>
+        <Button variant={appUpdate.status === 'ready' ? 'default' : 'outline'} onClick={() => void act('updateApp')}>{appUpdate.status === 'ready' ? s.updateReady(appUpdate.version ?? '') : s.update}</Button>
+        <Button aria-haspopup="menu" onClick={({ currentTarget }) => { const { left, bottom } = currentTarget.getBoundingClientRect(); void act('officesMenu', { x: left, y: bottom + 4 }); }}>{s.offices}</Button>
+      </nav>
       <section className="w-full max-w-md rounded-xl border bg-card p-6" aria-live="polite">
         <Logo className={`size-9 text-primary ${working ? 'animate-pulse' : ''}`} />
         <h1 className="mt-4 text-lg font-semibold">{title}</h1>

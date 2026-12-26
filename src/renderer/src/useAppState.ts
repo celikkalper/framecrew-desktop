@@ -7,6 +7,6 @@ export function useAppState(): AppState | null {
     void window.desktop.getState().then(setState);
     return window.desktop.onState(setState);
   }, []);
-  useEffect(() => { if (state) document.documentElement.lang = state.lang; }, [state]);
+  useEffect(() => { if (state) { document.documentElement.lang = state.lang; document.documentElement.dataset.time = state.time; } }, [state]);
   return state;
 }

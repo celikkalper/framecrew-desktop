@@ -1,12 +1,15 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isTheme, type Theme } from '../shared/officeBar';
 import { isLang, type Lang } from '../shared/strings';
 
 export interface Settings {
   /** The office shown last. */
   officeFolder: string | null;
   officeFolders: string[];
+  /** The language of the office shown last, or the one chosen here. */
   lang: Lang | null;
+  theme: Theme;
   /** The user was told once that closing the window leaves the app in the tray. */
   trayHintShown: boolean;
 }
@@ -21,6 +24,7 @@ export function readSettings(file: string): Settings {
     // The first trial knew one folder only.
     officeFolders: [...new Set(officeFolder && !listed.includes(officeFolder) ? [...listed, officeFolder] : listed)],
     lang: isLang(saved.lang) ? saved.lang : null,
+    theme: isTheme(saved.theme) ? saved.theme : 'auto',
     trayHintShown: saved.trayHintShown === true,
   };
 }

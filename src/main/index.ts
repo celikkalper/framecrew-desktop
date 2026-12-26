@@ -1,14 +1,15 @@
-import { BrowserWindow, Menu, Notification, app, dialog, ipcMain, session, shell, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
+import { BrowserWindow, Menu, Notification, app, dialog, ipcMain, session, shell, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { Action, AppState, FolderInfo, Requirements, StartState } from '../shared/appState';
+import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isLang, strings, type Lang } from '../shared/strings';
 import { AppUpdater } from './appUpdater';
 import { ApprovalNotifications } from './notifications';
 import { OfficeConnection } from './officeConnection';
 import { ongoingWork } from './officeEvents';
 import { downloadOffice, hasPackages, placeFor } from './officeInstaller';
-import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, samePath, startOffice } from './officeProcess';
+import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, samePath, saveLanguage, startOffice } from './officeProcess';
 import { isOlder, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
 import { OfficeWindow } from './officeWindow';
 import { bringForward, createWindow, isOwnPage, loadPage, ownPage } from './pages';
@@ -26,7 +27,7 @@ function run() {
   let settings = readSettings(settingsFile);
   const save = (change: Parameters<typeof saveSettings>[1]) => { settings = saveSettings(settingsFile, change); };
 
-  let officeLang: Lang = app.getPreferredSystemLanguages()[0]?.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+  const systemLang: Lang = app.getPreferredSystemLanguages()[0]?.toLowerCase().startsWith('tr') ? 'tr' : 'en';
   let start: StartState = { phase: 'choose' };
   let requirements: Requirements | null = null;
   /** An installation or update runs: nothing else may touch the folders. */
@@ -37,8 +38,9 @@ function run() {
   let settingsWindow: BrowserWindow | null = null;
   const connections = new Map<string, OfficeConnection>();
 
-  const lang = () => settings.lang ?? officeLang;
+  const lang = () => settings.lang ?? systemLang;
   const text = () => strings[lang()];
+  const time = () => timeFor(settings.theme, new Date().getHours());
   const current = () => (settings.officeFolder ? connections.get(settings.officeFolder) ?? null : null);
 
   const view = new OfficeWindow({ hidden: process.argv.includes('--hidden') });
@@ -65,10 +67,17 @@ function run() {
     folder, name, current: folder === settings.officeFolder, open: office !== null, version: versionOf(folder), waiting: approvals.count, newVersion: approvals.newVersion,
   }));
   const appState = (): AppState => ({
-    start, lang: lang(), langChoice: settings.lang, folder: settings.officeFolder, folders: folderInfo(), requirements,
+    start, lang: lang(), theme: settings.theme, time: time(), folder: settings.officeFolder, folders: folderInfo(), requirements,
     appVersion: app.getVersion(), appUpdate: updater.state, installed: app.isPackaged,
     openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: loginArguments }).openAtLogin,
   });
+  const updateLabel = () => (updater.state.status === 'ready' ? text().updateReady(updater.state.version ?? '') : text().update);
+  const officeBar = (): OfficeBar => ({ labels: { settings: text().settings, update: updateLabel(), offices: text().offices }, updateReady: updater.state.status === 'ready', time: time() });
+  /** To the app's part of the office page; the page itself gets no messages. */
+  const toOffice = (channel: 'office:bar' | 'office:lang', value: OfficeBar | Lang) => {
+    const { webContents } = view.window;
+    if (view.showsOffice(webContents.getURL())) webContents.send(channel, value);
+  };
   let menusFor = '';
   function refresh() {
     if (quitting) return;
@@ -77,7 +86,7 @@ function run() {
     const key = JSON.stringify([state.lang, state.folders, state.appUpdate.status]);
     if (key !== menusFor) { menusFor = key; tray.update(text(), state.folders); buildMenu(state.folders); }
     settingsWindow?.setTitle(text().settings);
-    // The office page gets no messages from the app.
+    toOffice('office:bar', officeBar());
     for (const window of BrowserWindow.getAllWindows()) if (isOwnPage(window.webContents.getURL())) window.webContents.send('app:state', state);
   }
   const setStart = (next: StartState) => { start = next; refresh(); };
@@ -118,7 +127,7 @@ function run() {
     connection.address = '';
     await view.showOffice(connection.folder, ports.web, address);
     const spoken = await readLanguage(ports);
-    if (isLang(spoken) && connection === current()) { officeLang = spoken; refresh(); }
+    if (isLang(spoken) && connection === current()) { save({ lang: spoken }); refresh(); }
   }
 
   /** Shows a folder of the list: joins its office if it is open, or opens it. */
@@ -284,27 +293,35 @@ function run() {
     } finally { asking = false; }
   }
 
+  const officesMenu = (folders: FolderInfo[]): MenuItemConstructorOptions[] => [
+    ...folderMenu(folders, (folder) => void showFolder(folder)),
+    ...(folders.length ? [{ type: 'separator' as const }] : []),
+    { label: text().addFolder, click: () => void chooseFolder() },
+    { label: text().updateOffice, enabled: folders.length > 0, click: () => void updateCurrent() },
+    { label: text().openLog, enabled: folders.length > 0, click: () => void openLog() },
+    { type: 'separator' },
+    { label: text().view, submenu: [
+      { label: text().reload, role: 'reload', accelerator: 'F5' },
+      { type: 'separator' },
+      { label: text().zoomIn, role: 'zoomIn' }, { label: text().zoomOut, role: 'zoomOut' }, { label: text().zoomReset, role: 'resetZoom' },
+      { type: 'separator' },
+      { label: text().fullScreen, role: 'togglefullscreen' },
+    ] },
+    { type: 'separator' },
+    { label: text().quit, accelerator: 'CmdOrCtrl+Q', click: () => void quit() },
+  ];
+  function openOfficesMenu({ x, y }: Point) {
+    const zoom = view.window.webContents.getZoomFactor();
+    Menu.buildFromTemplate(officesMenu(folderInfo())).popup({ window: view.window, x: Math.round(x * zoom), y: Math.round(y * zoom) });
+  }
+
+  /** Mostly not visible, since the same buttons are in the page; it carries the shortcuts, and is shown when they could not be placed. */
   function buildMenu(folders: FolderInfo[]) {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       // Without a submenu it is a button on the bar.
       { label: text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
-      { label: updater.state.status === 'ready' ? text().updateReady(updater.state.version ?? '') : text().update, click: () => void updateApp() },
-      { label: text().offices, submenu: [
-        ...folderMenu(folders, (folder) => void showFolder(folder)),
-        ...(folders.length ? [{ type: 'separator' as const }] : []),
-        { label: text().addFolder, click: () => void chooseFolder() },
-        { label: text().updateOffice, enabled: folders.length > 0, click: () => void updateCurrent() },
-        { label: text().openLog, click: () => void openLog() },
-        { type: 'separator' },
-        { label: text().quit, accelerator: 'CmdOrCtrl+Q', click: () => void quit() },
-      ] },
-      { label: text().view, submenu: [
-        { label: text().reload, role: 'reload', accelerator: 'F5' },
-        { type: 'separator' },
-        { label: text().zoomIn, role: 'zoomIn' }, { label: text().zoomOut, role: 'zoomOut' }, { label: text().zoomReset, role: 'resetZoom' },
-        { type: 'separator' },
-        { label: text().fullScreen, role: 'togglefullscreen' },
-      ] },
+      { label: updateLabel(), click: () => void updateApp() },
+      { label: text().offices, submenu: officesMenu(folders) },
     ]));
   }
 
@@ -318,7 +335,18 @@ function run() {
     showFolder: (value) => (isListed(value) ? showFolder(value) : undefined),
     removeFolder: (value) => (isListed(value) ? removeFolder(value) : undefined),
     checkAppUpdate: () => updater.check(),
-    setLang: (value) => { if (isLang(value)) { save({ lang: value }); refresh(); } },
+    openSettings,
+    officesMenu: (value) => (isPoint(value) ? openOfficesMenu(value) : undefined),
+    // The office on the window changes with it, as with the switch it had in its top row.
+    setLang: async (value) => {
+      if (!isLang(value)) return;
+      save({ lang: value });
+      refresh();
+      const office = current()?.office;
+      if (office) await saveLanguage(office.ports, value);
+      toOffice('office:lang', value);
+    },
+    setTheme: (value) => { if (isTheme(value)) { save({ theme: value }); refresh(); } },
     setOpenAtLogin: (value) => {
       if (app.isPackaged && typeof value === 'boolean') app.setLoginItemSettings({ openAtLogin: value, args: loginArguments });
       refresh();
@@ -327,6 +355,15 @@ function run() {
   ipcMain.handle('app:get', (event) => (isOwnPage(event.senderFrame?.url) ? appState() : null));
   ipcMain.handle('app:act', async (event, action: unknown, value: unknown) => {
     if (isOwnPage(event.senderFrame?.url) && typeof action === 'string' && Object.hasOwn(actions, action)) await actions[action as Action](value);
+  });
+
+  // From the app's own part of the office page. It can only press the three buttons.
+  const fromOffice = ({ sender, senderFrame }: IpcMainEvent | IpcMainInvokeEvent) => sender === view.window.webContents && senderFrame?.parent === null && view.showsOffice(senderFrame.url);
+  const presses: Record<BarButton, (at: Point) => void> = { settings: openSettings, update: () => void updateApp(), offices: openOfficesMenu };
+  ipcMain.handle('office:bar', (event) => (fromOffice(event) ? officeBar() : null));
+  ipcMain.on('office:placed', (event) => { if (fromOffice(event)) view.barPlaced(); });
+  ipcMain.on('office:press', (event, name: unknown, at: unknown) => {
+    if (fromOffice(event) && typeof name === 'string' && Object.hasOwn(presses, name) && isPoint(at)) presses[name as BarButton](at);
   });
 
   view.window.on('close', (event) => {

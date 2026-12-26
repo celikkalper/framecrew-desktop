@@ -20,6 +20,7 @@ Electron + TypeScript app that shows the office of a `celikkalper/framecrew` fol
 
 - `src/main/officeProcess.ts` finds, opens and closes the office; `officeEvents.ts` follows `/live`; `officeConnection.ts` is one folder of the list; `officeWindow.ts` and `pages.ts` are the windows and their limits; `index.ts` ties them together.
 - `requirements.ts` and `officeInstaller.ts` set up a new office, `officeUpdater.ts` runs the office's own `npm run update`, `appUpdater.ts` updates the app from GitHub releases.
+- `src/preload/officeBar.ts` puts Settings, Update and Offices into the top row of the office page and hides the office's language and theme switches (both are in the app's settings). It relies on `header #menu`, the lucide sun and moon icons and the TR/EN toggle group; when `#menu` is missing, the menu bar is shown instead. The page's scripts get no bridge.
 - The browser is kept closed with `BROWSER=none` (see `startEnvironment`). `--no-browser` is passed too, for when the office supports it.
 - `npm run dev`, `npm start`, `npm test`, `npm run typecheck`, `npm run installer`.
 - A pushed `v*` tag builds a draft release (`.github/workflows/release.yml`). Pushing a tag and publishing the draft both need Alper's yes.

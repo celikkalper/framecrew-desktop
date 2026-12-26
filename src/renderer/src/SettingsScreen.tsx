@@ -10,9 +10,9 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
     <div className="mt-3">{children}</div>
   </section>
 );
-const Row = ({ title, note, children }: { title: string; note: string; children?: ReactNode }) => (
+const Row = ({ title, note, children }: { title: string; note?: string; children?: ReactNode }) => (
   <div className="flex min-h-8 items-center justify-between gap-3">
-    <div className="text-[13px]"><p className="font-medium">{title}</p><p className="text-muted-foreground">{note}</p></div>
+    <div className="text-[13px]"><p className="font-medium">{title}</p>{note && <p className="text-muted-foreground">{note}</p>}</div>
     <div className="flex shrink-0 gap-2">{children}</div>
   </div>
 );
@@ -20,7 +20,7 @@ const Row = ({ title, note, children }: { title: string; note: string; children?
 export function SettingsScreen() {
   const state = useAppState();
   if (!state) return null;
-  const { lang, folders, installed, openAtLogin, appVersion, appUpdate, start } = state;
+  const { lang, theme, folders, installed, openAtLogin, appVersion, appUpdate, start } = state;
   const s = strings[lang];
   const { act } = window.desktop;
   const busy = start.phase === 'installing' || start.phase === 'updating';
@@ -68,10 +68,14 @@ export function SettingsScreen() {
           </Row>}
         </div>
       </Section>
-      <Section title={s.language}>
-        <div className="flex gap-2" role="group" aria-label={s.language}>
-          <Button aria-pressed={lang === 'tr'} onClick={() => void act('setLang', 'tr')}>Türkçe</Button>
-          <Button aria-pressed={lang === 'en'} onClick={() => void act('setLang', 'en')}>English</Button>
+      <Section title={s.appearance}>
+        <div className="grid gap-3">
+          <Row title={s.language}>
+            {([['tr', 'Türkçe'], ['en', 'English']] as const).map(([id, name]) => <Button key={id} aria-pressed={lang === id} onClick={() => void act('setLang', id)}>{name}</Button>)}
+          </Row>
+          <Row title={s.theme}>
+            {([['auto', s.themeAuto], ['day', s.themeDay], ['night', s.themeNight]] as const).map(([id, name]) => <Button key={id} aria-pressed={theme === id} onClick={() => void act('setTheme', id)}>{name}</Button>)}
+          </Row>
         </div>
       </Section>
       <Section title={s.startup}>
