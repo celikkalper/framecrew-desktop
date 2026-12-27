@@ -19,10 +19,10 @@ export class ChatSessions {
   of(folder: string, tool: ChatTool) { return this.sessions.find((session) => session.folder === folder && session.tool === tool) ?? null; }
   running(folder?: string) { return this.sessions.filter((session) => session.running && (!folder || session.folder === folder)); }
 
-  async start(folder: string, tool: ChatTool, file: string, resume: boolean) {
+  async start(folder: string, tool: ChatTool, file: string, how: { resume: boolean; auto: boolean }) {
     const before = this.of(folder, tool);
     if (before) { await this.end([before]); this.sessions = this.sessions.filter((session) => session !== before); }
-    const { program, args } = launchOf(file, resume);
+    const { program, args } = launchOf(file, how);
     const pty = spawn(program, args, { cwd: folder, env: chatEnvironment(process.env), name: 'xterm-256color', ...this.size });
     let ended = () => {};
     const session: Session = { id: this.last += 1, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }) };

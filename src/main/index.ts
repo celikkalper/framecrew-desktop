@@ -17,6 +17,8 @@ import { ongoingWork } from './officeEvents';
 import { downloadProgress, packageProgress, progressAt } from './installProgress';
 import { downloadOffice, hasPackages, placeFor } from './officeInstaller';
 import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, samePath, saveLanguage, startOffice } from './officeProcess';
+import type { AutoApproveAnswer } from '../shared/approvals';
+import { readAutoApprove, saveAutoApprove } from './officeApprovals';
 import { officeFiles } from './officeFiles';
 import { readRules, saveRules } from './officeRules';
 import { chooseVault, readVault } from './officeVault';
@@ -97,7 +99,7 @@ function run() {
   }));
   const appState = (): AppState => ({
     start, lang: lang(), theme: settings.theme, time: time(), folder: settings.officeFolder, folders: folderInfo(), requirements, chat: chatState(),
-    appVersion: app.getVersion(), appUpdate: updater.state, installed: app.isPackaged,
+    appVersion: app.getVersion(), appUpdate: updater.state, installed: app.isPackaged, chatAuto: settings.chatAuto,
     openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: loginArguments }).openAtLogin,
   });
   const newOffice = () => current()?.approvals.newVersion ?? null;
@@ -264,7 +266,7 @@ function run() {
         const { code, output } = await prepareAntigravity(folder);
         if (code !== 0) { await tell({ type: 'warning', message: text().toolSetupFailed, detail: lastLines(output, 12) }); return; }
       }
-      await chats.start(folder, tool, file, resume);
+      await chats.start(folder, tool, file, { resume, auto: tool === 'claude' && settings.chatAuto });
       view.chatPage.focus();
     } catch (error) { await tell({ type: 'warning', message: text().chatFailed, detail: error instanceof Error ? error.message : String(error) }); }
     finally { openingChat = false; refresh(); }
@@ -498,6 +500,7 @@ function run() {
     toolPage: (value) => (isChatTool(value) ? shell.openExternal(toolPages[value]) : undefined),
     chatWidth: (value) => { if (typeof value === 'number' && value > 0 && value < 10_000) { save({ chatWidth: Math.round(value) }); refresh(); } },
     chatFont: (value) => { if (isChatFont(value)) { save({ chatFont: value }); refresh(); } },
+    setChatAuto: (value) => { if (typeof value === 'boolean') { save({ chatAuto: value }); refresh(); } },
     setOpenAtLogin: (value) => {
       if (app.isPackaged && typeof value === 'boolean') app.setLoginItemSettings({ openAtLogin: value, args: loginArguments });
       refresh();
@@ -530,6 +533,14 @@ function run() {
     const connection = current();
     return isOwnPage(event.senderFrame?.url) && connection?.office && connection.folder === folder ? connection.office : null;
   };
+  ipcMain.handle('autoApprove:get', (event): Promise<AutoApproveAnswer> | AutoApproveAnswer => {
+    const connection = current();
+    return isOwnPage(event.senderFrame?.url) && connection?.office ? readAutoApprove(connection.folder, connection.office.ports) : { ok: false, problem: 'closed' };
+  });
+  ipcMain.handle('autoApprove:save', (event, folder: unknown, on: unknown) => {
+    const office = officeOf(event, folder);
+    return office !== null && typeof on === 'boolean' && saveAutoApprove(office.ports, on);
+  });
   ipcMain.handle('vault:get', (event) => {
     const connection = current();
     return isOwnPage(event.senderFrame?.url) && connection?.office ? readVault(connection.folder, connection.office.ports) : noVault;

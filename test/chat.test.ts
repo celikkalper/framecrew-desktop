@@ -22,9 +22,11 @@ it.runIf(process.platform === 'win32')('finds the tools in the search path and w
 });
 
 it('starts a tool only with its fixed command', () => {
-  expect(launchOf('C:\\a b\\claude.exe', false)).toEqual({ program: 'C:\\a b\\claude.exe', args: [] });
-  expect(launchOf('C:\\a b\\claude.exe', true).args).toEqual(['--continue']);
-  expect(launchOf('C:\\a b\\claude.cmd', true, { ComSpec: 'cmd' })).toEqual({ program: 'cmd', args: '/d /s /c ""C:\\a b\\claude.cmd" --continue"' });
+  expect(launchOf('C:\\a b\\claude.exe', { resume: false })).toEqual({ program: 'C:\\a b\\claude.exe', args: [] });
+  expect(launchOf('C:\\a b\\claude.exe', { resume: true }).args).toEqual(['--continue']);
+  expect(launchOf('C:\\a b\\claude.exe', { resume: true, auto: true }).args).toEqual(['--continue', '--permission-mode', 'auto']);
+  expect(launchOf('C:\\a b\\claude.cmd', { resume: false, auto: true }, { ComSpec: 'cmd' }).args).toBe('/d /s /c ""C:\\a b\\claude.cmd" --permission-mode auto"');
+  expect(launchOf('C:\\a b\\claude.cmd', { resume: true }, { ComSpec: 'cmd' })).toEqual({ program: 'cmd', args: '/d /s /c ""C:\\a b\\claude.cmd" --continue"' });
 });
 
 it('keeps the settings of the user but not those of the chat that started the app', () => {
@@ -45,7 +47,7 @@ it.runIf(process.platform === 'win32')('runs a tool in its folder, passes keys o
   const file = write('claude.cmd', '@echo off\r\necho started %1\r\nset /p answer=\r\necho got %answer%\r\nset /p rest=\r\n');
   let output = '';
   const sessions = new ChatSessions({ onOutput: ({ data, whole }) => { output = whole ? data : output + data; }, onChange: () => {} });
-  await sessions.start(dir, 'claude', file, true);
+  await sessions.start(dir, 'claude', file, { resume: true, auto: false });
   const { id } = sessions.of(dir, 'claude')!;
   await vi.waitFor(() => expect(output).toContain('started --continue'), 8000);
   sessions.input(id, 5); sessions.resize(id, 'x', 3); sessions.input(99, 'no');
@@ -61,7 +63,7 @@ it.runIf(process.platform === 'win32')('runs a tool in its folder, passes keys o
 it.runIf(process.platform === 'win32')('takes a new size while a tool is ending', async () => {
   const file = write('claude.cmd', '@exit /b 3\r\n');
   const sessions = new ChatSessions({ onOutput: () => {}, onChange: () => {} });
-  await sessions.start(dir, 'claude', file, false);
+  await sessions.start(dir, 'claude', file, { resume: false, auto: false });
   const { id } = sessions.of(dir, 'claude')!;
   await vi.waitFor(() => { sessions.resize(id, 90, 30); expect(sessions.running()).toHaveLength(0); }, { timeout: 8000, interval: 20 });
 }, 20_000);

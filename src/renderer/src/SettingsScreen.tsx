@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { waitingUpdates, type AppUpdate } from '../../shared/appState';
 import { strings } from '../../shared/strings';
+import { AutoSection } from './AutoSection';
 import { Badge } from './Badge';
+import { Check } from './Check';
 import { RulesSection } from './RulesSection';
 import { VaultSection } from './VaultSection';
 import { useAppState } from './useAppState';
@@ -26,7 +28,7 @@ export function SettingsScreen() {
   const state = useAppState();
   const [tab, setTab] = useState<'app' | 'rules'>('app');
   if (!state) return null;
-  const { lang, theme, folders, installed, openAtLogin, appVersion, appUpdate, start } = state;
+  const { lang, theme, folders, installed, openAtLogin, chatAuto, appVersion, appUpdate, start } = state;
   const s = strings[lang];
   const { act } = window.desktop;
   const busy = start.phase === 'installing' || start.phase === 'updating';
@@ -79,6 +81,7 @@ export function SettingsScreen() {
         </div>
         {folders.length > 1 && <p className="mt-2 text-xs text-muted-foreground">{s.removeHint}</p>}
       </Section>
+      <Section title={s.autoTitle}><AutoSection lang={lang} office={office} chatAuto={chatAuto} /></Section>
       <Section title={shown && folders.length > 1 ? `Obsidian: ${shown.name}` : 'Obsidian'}><VaultSection lang={lang} office={office} /></Section>
       <Section title={s.appearance}>
         <div className="grid gap-3">
@@ -91,10 +94,7 @@ export function SettingsScreen() {
         </div>
       </Section>
       <Section title={s.startup}>
-        <label className="flex items-start gap-2.5 text-[13px]">
-          <input type="checkbox" className="mt-0.5 size-4 accent-pass" checked={openAtLogin} disabled={!installed} onChange={(event) => void act('setOpenAtLogin', event.target.checked)} />
-          <span><span className="font-medium">{s.openAtLogin}</span><br /><span className="text-muted-foreground">{installed ? s.openAtLoginHint : s.onlyInstalled}</span></span>
-        </label>
+        <Check title={s.openAtLogin} hint={installed ? s.openAtLoginHint : s.onlyInstalled} checked={openAtLogin} disabled={!installed} onChange={(on) => void act('setOpenAtLogin', on)} />
       </Section>
       </div>
     </main>

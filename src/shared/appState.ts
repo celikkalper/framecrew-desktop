@@ -1,3 +1,4 @@
+import type { AutoApproveAnswer } from './approvals';
 import type { ChatState } from './chat';
 import type { Point, Theme, TimeOfDay } from './officeBar';
 import type { RuleChange, RulesAnswer } from './rules';
@@ -40,6 +41,7 @@ export interface AppState {
   chat: ChatState;
   appVersion: string;
   appUpdate: AppUpdate;
+  chatAuto: boolean;
   openAtLogin: boolean;
   /** Only the installed app can start with the computer. */
   installed: boolean;
@@ -49,7 +51,7 @@ export interface AppState {
 export type Action =
   | 'chooseFolder' | 'installOffice' | 'startOffice' | 'openLog' | 'checkRequirements' | 'getNode' | 'getGit'
   | 'showFolder' | 'removeFolder' | 'update' | 'setLang' | 'setTheme' | 'openSettings' | 'officesMenu' | 'setOpenAtLogin'
-  | 'closeChat' | 'showChat' | 'newChat' | 'continueChat' | 'checkTools' | 'toolPage' | 'chatWidth' | 'chatFont';
+  | 'closeChat' | 'showChat' | 'newChat' | 'continueChat' | 'checkTools' | 'toolPage' | 'chatWidth' | 'chatFont' | 'setChatAuto';
 
 /** The narrow bridge of the app's own pages; the office page gets nothing. */
 export interface DesktopBridge {
@@ -59,6 +61,9 @@ export interface DesktopBridge {
   /** The rules of the shown office. */
   getRules(): Promise<RulesAnswer>;
   saveRules(change: RuleChange): Promise<'saved' | 'failed' | 'cancelled'>;
+  /** Whether idea and script pass by themselves in the shown office. */
+  getAutoApprove(): Promise<AutoApproveAnswer>;
+  saveAutoApprove(office: string, on: boolean): Promise<boolean>;
   /** The Obsidian vault of the shown office. A change names the office it is meant for; the folder is picked in a dialog of the main process. */
   getVault(): Promise<VaultAnswer>;
   chooseVault(office: string): Promise<VaultChoice>;

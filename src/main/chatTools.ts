@@ -26,10 +26,11 @@ export function findTool(tool: ChatTool, env: NodeJS.ProcessEnv = process.env): 
   return null;
 }
 
-/** The fixed command of a tool: a new chat, or the last one of this folder. */
-export function launchOf(file: string, resume: boolean, env: NodeJS.ProcessEnv = process.env): { program: string; args: string[] | string } {
-  if (!file.toLowerCase().endsWith('.cmd')) return { program: file, args: resume ? ['--continue'] : [] };
-  return { program: env.ComSpec ?? 'cmd.exe', args: `/d /s /c ""${file}"${resume ? ' --continue' : ''}"` };
+/** The fixed command of a tool: a new chat, or the last one of this folder. `auto` is Claude Code's own mode that asks less; only Claude Code is started with it. */
+export function launchOf(file: string, { resume, auto = false }: { resume: boolean; auto?: boolean }, env: NodeJS.ProcessEnv = process.env): { program: string; args: string[] | string } {
+  const args = [...(resume ? ['--continue'] : []), ...(auto ? ['--permission-mode', 'auto'] : [])];
+  if (!file.toLowerCase().endsWith('.cmd')) return { program: file, args };
+  return { program: env.ComSpec ?? 'cmd.exe', args: `/d /s /c ""${file}"${args.map((arg) => ` ${arg}`).join('')}"` };
 }
 
 /** The user's own surroundings, without what only belongs to this app or to the Claude chat that may have started it. */

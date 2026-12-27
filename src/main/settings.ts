@@ -16,6 +16,8 @@ export interface Settings {
   chatFont: number;
   /** The tool shown last in the chat panel. */
   chatTool: ChatTool;
+  /** Chats with Claude Code start in its auto mode. */
+  chatAuto: boolean;
   /** The user was told once that closing the window leaves the app in the tray. */
   trayHintShown: boolean;
 }
@@ -35,6 +37,7 @@ export function readSettings(file: string): Settings {
     chatWidth: typeof saved.chatWidth === 'number' && Number.isFinite(saved.chatWidth) ? saved.chatWidth : 560,
     chatFont: isChatFont(saved.chatFont) ? saved.chatFont : chatFont.normal,
     chatTool: isChatTool(saved.chatTool) ? saved.chatTool : 'claude',
+    chatAuto: saved.chatAuto === true,
     trayHintShown: saved.trayHintShown === true,
   };
 }
