@@ -3,6 +3,7 @@ import { waitingUpdates, type AppUpdate } from '../../shared/appState';
 import { strings } from '../../shared/strings';
 import { Badge } from './Badge';
 import { RulesSection } from './RulesSection';
+import { VaultSection } from './VaultSection';
 import { useAppState } from './useAppState';
 import { Button } from '@/components/ui/button';
 
@@ -31,6 +32,7 @@ export function SettingsScreen() {
   const busy = start.phase === 'installing' || start.phase === 'updating';
   const shown = folders.find(({ current }) => current);
   const appNote: Partial<Record<AppUpdate['status'], string>> = { checking: s.lookingForUpdate, current: s.upToDate, ready: s.appReady(appUpdate.version ?? ''), downloading: s.downloading(appUpdate.version ?? '', appUpdate.percent ?? 0), failed: s.updateFailed };
+  const office = JSON.stringify([shown?.folder, shown?.open, shown?.version]);
   const updates = waitingUpdates(shown?.newVersion ?? null, appUpdate);
 
   return (
@@ -41,7 +43,7 @@ export function SettingsScreen() {
         <Button aria-pressed={tab === 'rules'} onClick={() => setTab('rules')}>{s.rules}</Button>
       </div>
       {/* Kept while the other tab is shown, so nothing typed is lost. */}
-      <div hidden={tab !== 'rules'}><RulesSection lang={lang} office={JSON.stringify([shown?.folder, shown?.open, shown?.version])} /></div>
+      <div hidden={tab !== 'rules'}><RulesSection lang={lang} office={office} /></div>
       <div className={tab === 'app' ? 'grid gap-3' : 'hidden'}>
       <Section title={s.updates}>
         <div className="grid gap-2">
@@ -77,6 +79,7 @@ export function SettingsScreen() {
         </div>
         {folders.length > 1 && <p className="mt-2 text-xs text-muted-foreground">{s.removeHint}</p>}
       </Section>
+      <Section title={shown && folders.length > 1 ? `Obsidian: ${shown.name}` : 'Obsidian'}><VaultSection lang={lang} office={office} /></Section>
       <Section title={s.appearance}>
         <div className="grid gap-3">
           <Row title={s.language}>

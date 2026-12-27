@@ -27,7 +27,7 @@ export class OfficeWindow {
   private chat = { open: false, width: 0 };
 
   constructor({ hidden }: { hidden: boolean }) {
-    this.window = new BaseWindow({ ...windowLook, width: 1440, height: 900, minWidth: 420, minHeight: 480, show: false });
+    this.window = new BaseWindow({ ...windowLook, width: 1440, height: 900, minWidth: 640, minHeight: 600, show: false });
     this.side.setVisible(false);
     for (const view of [this.office, this.side]) {
       view.setBackgroundColor(windowLook.backgroundColor);

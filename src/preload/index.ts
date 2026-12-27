@@ -13,6 +13,10 @@ const bridge: DesktopBridge = {
   act: (action, value) => ipcRenderer.invoke('app:act', action, value),
   getRules: () => ipcRenderer.invoke('rules:get'),
   saveRules: (change) => ipcRenderer.invoke('rules:save', change),
+  getVault: () => ipcRenderer.invoke('vault:get'),
+  chooseVault: (office) => ipcRenderer.invoke('vault:choose', office),
+  leaveVault: (office) => ipcRenderer.invoke('vault:leave', office),
+  openVault: (office) => ipcRenderer.invoke('vault:open', office),
 };
 
 const chat: ChatBridge = {

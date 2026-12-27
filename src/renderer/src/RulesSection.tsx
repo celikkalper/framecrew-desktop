@@ -15,8 +15,11 @@ export function RulesSection({ lang, office }: { lang: Lang; office: string }) {
 
   useEffect(() => {
     let left = false;
-    void window.desktop.getRules().then((next) => { if (!left) setAnswer(next); });
-    return () => { left = true; };
+    // Asked again whenever the user comes back: the rules may have been changed in Obsidian.
+    const look = () => void window.desktop.getRules().then((next) => { if (!left) setAnswer(next); });
+    look();
+    window.addEventListener('focus', look);
+    return () => { left = true; window.removeEventListener('focus', look); };
   }, [office]);
   useEffect(() => { setDrafts({}); setNote(null); }, [folder]);
 

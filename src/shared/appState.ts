@@ -2,6 +2,7 @@ import type { ChatState } from './chat';
 import type { Point, Theme, TimeOfDay } from './officeBar';
 import type { RuleChange, RulesAnswer } from './rules';
 import type { Lang } from './strings';
+import type { VaultAnswer, VaultChoice } from './vault';
 
 export interface Requirements { node: { ok: boolean; version: string | null }; git: { ok: boolean; version: string | null } }
 
@@ -57,4 +58,9 @@ export interface DesktopBridge {
   /** The rules of the shown office. */
   getRules(): Promise<RulesAnswer>;
   saveRules(change: RuleChange): Promise<'saved' | 'failed' | 'cancelled'>;
+  /** The Obsidian vault of the shown office. A change names the office it is meant for; the folder is picked in a dialog of the main process. */
+  getVault(): Promise<VaultAnswer>;
+  chooseVault(office: string): Promise<VaultChoice>;
+  leaveVault(office: string): Promise<VaultChoice>;
+  openVault(office: string): Promise<void>;
 }

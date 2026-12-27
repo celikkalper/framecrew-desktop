@@ -5,6 +5,7 @@ import { waitingUpdates, type Action, type AppState, type FolderInfo, type Requi
 import { chatToolNames, chatTools, isChatFont, isChatTool, type ChatState, type ChatTool } from '../shared/chat';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isRuleChange, type RulesAnswer } from '../shared/rules';
+import type { VaultAnswer, VaultChoice } from '../shared/vault';
 import { isLang, strings, type Lang } from '../shared/strings';
 import { AppUpdater } from './appUpdater';
 import { ChatSessions } from './chatSessions';
@@ -18,6 +19,7 @@ import { downloadOffice, hasPackages, placeFor } from './officeInstaller';
 import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, samePath, saveLanguage, startOffice } from './officeProcess';
 import { officeFiles } from './officeFiles';
 import { readRules, saveRules } from './officeRules';
+import { chooseVault, readVault } from './officeVault';
 import { isOlder, latestOffice, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
 import { OfficeWindow } from './officeWindow';
 import { bringForward, createWindow, isOwnPage, loadPage, ownPage } from './pages';
@@ -500,6 +502,46 @@ function run() {
     // Another office may be shown by now: its rules are not the ones that were changed.
     const connection = current();
     return connection?.office && connection.folder === change.folder && await saveRules(change, connection.office.ports) ? 'saved' : 'failed';
+  });
+
+  const noVault: VaultAnswer = { ok: false, problem: 'closed' };
+  /** The shown office, if it is open and still the one the settings page means. */
+  const officeOf = (event: IpcMainInvokeEvent, folder: unknown) => {
+    const connection = current();
+    return isOwnPage(event.senderFrame?.url) && connection?.office && connection.folder === folder ? connection.office : null;
+  };
+  ipcMain.handle('vault:get', (event) => {
+    const connection = current();
+    return isOwnPage(event.senderFrame?.url) && connection?.office ? readVault(connection.folder, connection.office.ports) : noVault;
+  });
+  ipcMain.handle('vault:choose', async (event, folder: unknown): Promise<VaultChoice> => {
+    if (!officeOf(event, folder)) return 'failed';
+    const vault = await pickFolder({ title: text().vaultTitle });
+    if (!vault) return 'cancelled';
+    const save = async (notes?: 'same' | 'separate') => {
+      const office = officeOf(event, folder);
+      return office ? chooseVault(office.ports, vault, notes) : 'failed';
+    };
+    let result = await save();
+    if (result === 'taken') {
+      const { response } = await tell({ type: 'question', message: text().vaultTaken, detail: text().vaultTakenText, buttons: [text().vaultSeparate, text().vaultSame, text().cancel], defaultId: 0, cancelId: 2 });
+      if (response === 2) return 'cancelled';
+      result = await save(response === 1 ? 'same' : 'separate');
+    }
+    if (result === 'notVault') { await tell({ type: 'warning', message: text().notVault, detail: text().notVaultText }); return 'cancelled'; }
+    return result === 'saved' ? 'saved' : 'failed';
+  });
+  ipcMain.handle('vault:leave', async (event, folder: unknown): Promise<VaultChoice> => {
+    if (!officeOf(event, folder)) return 'failed';
+    const { response } = await tell({ type: 'question', message: text().vaultLeaveTitle, detail: text().vaultLeaveText, buttons: [text().vaultLeave, text().cancel], defaultId: 1, cancelId: 1 });
+    if (response !== 0) return 'cancelled';
+    const office = officeOf(event, folder);
+    return office && await chooseVault(office.ports, null) === 'saved' ? 'saved' : 'failed';
+  });
+  ipcMain.handle('vault:open', async (event, folder: unknown) => {
+    const office = officeOf(event, folder);
+    const answer = office && await readVault(folder as string, office.ports);
+    if (answer?.ok && answer.vault.target) await shell.openPath(answer.vault.target);
   });
 
   // From the app's own part of the office page. It can only press the app's buttons.
