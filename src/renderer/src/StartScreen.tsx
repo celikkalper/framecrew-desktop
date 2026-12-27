@@ -1,4 +1,6 @@
+import { waitingUpdates } from '../../shared/appState';
 import { strings } from '../../shared/strings';
+import { Badge } from './Badge';
 import { Logo } from './Logo';
 import { RequirementList } from './RequirementList';
 import { useAppState } from './useAppState';
@@ -10,6 +12,7 @@ export function StartScreen() {
 
   const { start: { phase, progress, install, problem, details }, folder, requirements, lang, appUpdate } = state;
   const s = strings[lang];
+  const updates = waitingUpdates(state.folders.find(({ current }) => current)?.newVersion ?? null, appUpdate);
   const { act } = window.desktop;
   const working = phase === 'starting' || phase === 'preparing' || phase === 'installing' || phase === 'updating' || phase === 'open';
   const [title, body] = {
@@ -28,8 +31,7 @@ export function StartScreen() {
   return (
     <main className="grid min-h-screen place-items-center p-6">
       <nav className="fixed top-3 right-3 flex gap-2 [&_[data-variant=outline]]:bg-card">
-        <Button onClick={() => void act('openSettings')}>{s.settings}</Button>
-        <Button variant={appUpdate.status === 'ready' ? 'strong' : 'outline'} onClick={() => void act('update')}>{appUpdate.status === 'ready' ? s.updateReady : s.update}</Button>
+        <Button className="relative" onClick={() => void act('openSettings')}>{s.settings}<Badge count={updates} label={s.updatesReady(updates)} /></Button>
         <Button aria-haspopup="menu" onClick={({ currentTarget }) => { const { left, bottom } = currentTarget.getBoundingClientRect(); void act('officesMenu', { x: left, y: bottom + 4 }); }}>{s.offices}</Button>
       </nav>
       <section className="w-full max-w-md rounded-xl border bg-card p-6" aria-live={install ? 'off' : 'polite'}>

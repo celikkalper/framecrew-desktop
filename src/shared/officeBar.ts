@@ -1,12 +1,10 @@
 /** The app's own buttons in the top row of the office. */
-export type BarButton = 'video' | 'chat' | 'files' | 'settings' | 'update' | 'offices';
+export type BarButton = 'chat' | 'files' | 'settings' | 'offices';
 export interface OfficeBar {
   labels: Record<BarButton, string>;
-  /** This app's version, to stand before the office's own, and the word for an office that shows only a number. */
-  appVersion: string;
-  office: string;
-  /** A new version of the office or the app is there. */
-  updateReady: boolean;
+  /** How many new versions wait: of the office, of the app. A number on Settings, with these words for it. */
+  updates: number;
+  updatesLabel: string;
   chatOpen: boolean;
   time: TimeOfDay;
 }

@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { commandById, commandGroups, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
+import { commandGroups, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
 
 const all = [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)];
-const of = (id: string) => commandById(id)!;
+const of = (id: string) => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].find((known) => known.id === id)!;
 
 it('puts a command into the box and leaves room for a topic', () => {
   expect(withCommand('', of('video'), 'tr')).toBe('Yeni video');
@@ -23,7 +23,6 @@ it('has every command once, with words in both languages', () => {
   for (const lang of ['tr', 'en'] as const) expect(new Set(all.map(({ text }) => text[lang])).size).toBe(all.length);
   for (const { meaning } of all) expect(meaning.tr && meaning.en).toBeTruthy();
   for (const main of mainCommands) expect(all).toContain(main);
-  expect(commandById('constructor')).toBeUndefined();
 });
 
 // The office lies next to this repository where both are developed.

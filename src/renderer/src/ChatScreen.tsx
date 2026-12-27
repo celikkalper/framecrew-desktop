@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { chatToolNames, type ChatTool, type ChatToolState } from '../../shared/chat';
-import { commandById, withCommand } from '../../shared/commands';
 import { strings, type Lang } from '../../shared/strings';
 import { ChatBox } from './ChatBox';
 import { ChatTerminal, type ToolHandle } from './ChatTerminal';
@@ -65,10 +64,6 @@ export function ChatScreen() {
   const terminal = useRef<ToolHandle>(null);
   const [drafts, setDrafts] = useState<Partial<Record<ChatTool, string>>>({});
   const lang = state?.lang;
-  useEffect(() => (lang && window.chat.onCommand((id, name) => {
-    const command = commandById(name);
-    if (command) setDrafts((all) => ({ ...all, [id]: withCommand(all[id] ?? '', command, lang) }));
-  })) || undefined, [lang]);
   if (!state || !lang) return null;
   const { chat } = state;
   const s = strings[lang];

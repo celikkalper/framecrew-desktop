@@ -1,11 +1,10 @@
 import { Menu, Notification, app, dialog, ipcMain, session, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import type { Action, AppState, FolderInfo, Requirements, StartState } from '../shared/appState';
+import { waitingUpdates, type Action, type AppState, type FolderInfo, type Requirements, type StartState } from '../shared/appState';
 import { chatToolNames, chatTools, isChatFont, isChatTool, type ChatState, type ChatTool } from '../shared/chat';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isRuleChange, type RulesAnswer } from '../shared/rules';
-import { setupOffice } from '../shared/commands';
 import { isLang, strings, type Lang } from '../shared/strings';
 import { AppUpdater } from './appUpdater';
 import { ChatSessions } from './chatSessions';
@@ -99,9 +98,8 @@ function run() {
     openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: loginArguments }).openAtLogin,
   });
   const newOffice = () => current()?.approvals.newVersion ?? null;
-  const updateReady = () => updater.state.status === 'ready' || newOffice() !== null;
-  const updateLabel = () => (updateReady() ? text().updateReady : text().update);
-  const officeBar = (): OfficeBar => ({ labels: { video: text().newVideo, chat: text().chat, files: text().files, settings: text().settings, update: updateLabel(), offices: text().offices }, appVersion: text().appVersion(app.getVersion()), office: text().office, updateReady: updateReady(), chatOpen: chatShown(), time: time() });
+  const updates = () => waitingUpdates(newOffice(), updater.state);
+  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, files: text().files, settings: text().settings, offices: text().offices }, updates: updates(), updatesLabel: text().updatesReady(updates()), chatOpen: chatShown(), time: time() });
   /** To the app's part of the office page; the page itself gets no messages. */
   const toOffice = (channel: 'office:bar' | 'office:lang', value: OfficeBar | Lang) => {
     if (view.showsOffice(view.page.getURL())) view.page.send(channel, value);
@@ -111,7 +109,7 @@ function run() {
     if (quitting) return;
     const state = appState();
     // Menus are made again only when something in them changed: an open one would close.
-    const key = JSON.stringify([state.lang, state.folders, updateLabel()]);
+    const key = JSON.stringify([state.lang, state.folders, updates()]);
     if (key !== menusFor) { menusFor = key; tray.update(text(), state.folders); buildMenu(state.folders); }
     settingsWindow?.setTitle(text().settings);
     toOffice('office:bar', officeBar());
@@ -267,17 +265,6 @@ function run() {
       view.chatPage.focus();
     } catch (error) { await tell({ type: 'warning', message: text().chatFailed, detail: error instanceof Error ? error.message : String(error) }); }
     finally { openingChat = false; refresh(); }
-  }
-
-  /** The New video button: opens the chat, starts one if none runs, and prepares the command in its box. Only the user sends it. */
-  async function newVideo() {
-    if (!current()) return;
-    if (!settings.chatOpen) toggleChat();
-    if (!chatShown()) return;
-    const { tool, tools } = chatState();
-    const { setup, running } = tools.find(({ id }) => id === tool)!;
-    view.chatPage.send('chat:command', tool, setup === 'chat' ? setupOffice.id : 'video');
-    if (running) view.chatPage.focus(); else await startChat(tool, false);
   }
 
   /** Renders of all listed folders; an update waits for them. */
@@ -453,11 +440,9 @@ function run() {
   function buildMenu(folders: FolderInfo[]) {
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       // Without a submenu it is a button on the bar.
-      { label: text().newVideo, enabled: folders.length > 0, click: () => void newVideo() },
       { label: text().chat, enabled: folders.length > 0, click: toggleChat },
       { label: text().files, enabled: folders.length > 0, click: () => void openFilesMenu({ x: 0, y: 0 }) },
-      { label: text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
-      { label: updateLabel(), click: () => void update() },
+      { label: updates() ? `${text().settings} (${updates()})` : text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
       { label: text().offices, submenu: officesMenu(folders) },
     ]));
   }
@@ -519,7 +504,7 @@ function run() {
 
   // From the app's own part of the office page. It can only press the app's buttons.
   const fromOffice = ({ sender, senderFrame }: IpcMainEvent | IpcMainInvokeEvent) => sender === view.page && senderFrame?.parent === null && view.showsOffice(senderFrame.url);
-  const presses: Record<BarButton, (at: Point) => void> = { video: () => void newVideo(), chat: toggleChat, files: (at) => void openFilesMenu(at), settings: openSettings, update: () => void update(), offices: openOfficesMenu };
+  const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, files: (at) => void openFilesMenu(at), settings: openSettings, offices: openOfficesMenu };
   ipcMain.handle('office:bar', (event) => (fromOffice(event) ? officeBar() : null));
   ipcMain.on('office:placed', (event) => { if (fromOffice(event)) view.barPlaced(); });
   ipcMain.on('office:press', (event, name: unknown, at: unknown) => {

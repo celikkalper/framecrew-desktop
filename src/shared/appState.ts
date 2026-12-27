@@ -23,6 +23,8 @@ export interface StartState {
 
 export interface FolderInfo { folder: string; name: string; current: boolean; open: boolean; version: string | null; waiting: number; newVersion: string | null }
 export interface AppUpdate { status: 'unavailable' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'failed'; version?: string; percent?: number }
+/** The number on Settings: a newer office and an app version that is ready to install. */
+export const waitingUpdates = (newOffice: string | null, app: AppUpdate) => Number(newOffice !== null) + Number(app.status === 'ready');
 
 export interface AppState {
   start: StartState;

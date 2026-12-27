@@ -48,7 +48,6 @@ export const commandGroups: CommandGroup[] = [
 
 /** Always in sight; the rest is in the list. */
 export const mainCommands = [video, short, goOn];
-export const commandById = (id: unknown): Command | undefined => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].find((known) => known.id === id);
 
 /** Longest first, so that "Yeni video" does not match in front of a longer one. */
 const texts = (lang: Lang) => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].map(({ text }) => text[lang]).sort((a, b) => b.length - a.length);

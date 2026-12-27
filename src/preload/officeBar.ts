@@ -3,16 +3,17 @@ import type { BarButton, OfficeBar } from '../shared/officeBar';
 import type { Lang } from '../shared/strings';
 
 /*
- * Puts the app's buttons into the top row of the office page and hides the office's own switches for language and theme:
- * both are in the app's settings. The app's version is put before the office's, and the office's own notice of a new version is hidden,
- * because the Update button here does both. The page's scripts get no access to this; they only see the elements.
+ * Puts the app's buttons into the top row of the office page and hides what the app's settings have instead: the switches for language
+ * and theme, the office's version and its notice of a new version. New versions are a number on Settings, and on the button that opens
+ * the row in a narrow window. The page's scripts get no access to this; they only see the elements.
  * If an office has another top row, nothing is placed and the main process shows the menu bar instead.
  */
-const order: BarButton[] = ['video', 'chat', 'files', 'settings', 'update', 'offices'];
+const order: BarButton[] = ['chat', 'files', 'settings', 'offices'];
 const menu = () => document.querySelector('header #menu');
 const themeButton = () => menu()?.querySelector('svg.lucide-moon, svg.lucide-sun')?.closest('button') ?? null;
 const languageSwitch = () => [...(menu()?.querySelectorAll<HTMLElement>('[data-slot="toggle-group"]') ?? [])].find((group) => group.textContent === 'TREN') ?? null;
 const versionLink = () => menu()?.querySelector<HTMLElement>('a[href*="/framecrew/releases/tag/"]') ?? null;
+const menuButton = () => document.querySelector<HTMLElement>('header button[aria-controls="menu"]');
 const newVersion = () => menu()?.querySelector<HTMLElement>('#new-version') ?? null;
 
 function arrow() {
@@ -21,6 +22,16 @@ function arrow() {
   svg.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
   svg.firstElementChild!.setAttribute('d', 'm6 9 6 6 6-6');
   return svg;
+}
+
+function badge() {
+  const mark = document.createElement('span');
+  mark.setAttribute('role', 'img');
+  Object.assign(mark.style, {
+    position: 'absolute', top: '-8px', right: '-8px', minWidth: '18px', height: '18px', padding: '0 5px', borderRadius: '9px', boxSizing: 'border-box',
+    background: '#d92d20', color: '#fff', font: '700 11px/18px system-ui, sans-serif', textAlign: 'center', pointerEvents: 'none',
+  });
+  return mark;
 }
 
 export function addOfficeBar() {
@@ -43,8 +54,9 @@ export function addOfficeBar() {
     return [name, button] as const;
   }));
   group.append(...buttons.values());
-  const appVersion = document.createElement('span');
-  appVersion.style.whiteSpace = 'nowrap';
+  const badges = [badge(), badge()] as const;
+  buttons.get('settings')!.style.position = 'relative';
+  buttons.get('settings')!.append(badges[0]);
 
   function place() {
     const row = menu();
@@ -57,25 +69,22 @@ export function addOfficeBar() {
       row.prepend(group);
       ipcRenderer.send('office:placed');
     }
-    const version = versionLink();
-    if (version) {
-      if (version.previousElementSibling !== appVersion) {
-        // The look of the office's version; its padding would part the two.
-        appVersion.className = version.className;
-        appVersion.style.paddingRight = version.style.paddingLeft = '0';
-        version.before(appVersion);
-      }
-      appVersion.textContent = `${bar.appVersion} ·${/^v?\d/.test(version.textContent ?? '') ? ` ${bar.office}` : ''}`;
-    }
-    for (const own of [themeButton(), languageSwitch(), newVersion()]) if (own && own.style.display !== 'none') own.style.display = 'none';
+    const opener = menuButton();
+    if (opener && !opener.contains(badges[1])) { opener.style.position = 'relative'; opener.append(badges[1]); }
+    for (const own of [themeButton(), languageSwitch(), versionLink(), newVersion()]) if (own && own.style.display !== 'none') own.style.display = 'none';
   }
   function show(next: OfficeBar) {
     bar = next;
     for (const [name, button] of buttons) button.firstElementChild!.textContent = next.labels[name];
-    const marked = (name: BarButton, on: boolean) => Object.assign(buttons.get(name)!.style, on ? { background: 'var(--foreground)', color: 'var(--background)' } : { background: '', color: '' });
-    marked('update', next.updateReady);
-    marked('chat', next.chatOpen);
-    buttons.get('chat')!.setAttribute('aria-pressed', String(next.chatOpen));
+    for (const mark of badges) {
+      mark.textContent = String(next.updates);
+      mark.setAttribute('aria-label', next.updatesLabel);
+      mark.title = next.updatesLabel;
+      mark.style.display = next.updates ? '' : 'none';
+    }
+    const chat = buttons.get('chat')!;
+    Object.assign(chat.style, next.chatOpen ? { background: 'var(--foreground)', color: 'var(--background)' } : { background: '', color: '' });
+    chat.setAttribute('aria-pressed', String(next.chatOpen));
     place();
     setTime();
   }
@@ -94,7 +103,7 @@ export function addOfficeBar() {
     show(first);
     // The page draws its top row later, and may draw it anew.
     new MutationObserver(() => {
-      if (group.isConnected && appVersion.isConnected && (newVersion()?.style.display ?? 'none') === 'none') return;
+      if (group.isConnected && badges[1].isConnected && [versionLink(), newVersion()].every((own) => !own || own.style.display === 'none')) return;
       place();
       setTime();
     }).observe(document, { childList: true, subtree: true });
