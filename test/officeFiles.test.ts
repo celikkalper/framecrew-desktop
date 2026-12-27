@@ -26,4 +26,10 @@ it('lists channels and the videos finished last, Shorts too', async () => {
   expect((await officeFiles(office, 1)).videos).toHaveLength(1);
 });
 
+it('finds a video that carries its title', async () => {
+  video('deniz/videos/fener', 100, 'Fener Neden Söndü.mp4');
+  writeFileSync(path.join(office, 'workspace/channels/deniz/videos/fener/output/final-video.json'), '{"file":"Fener Neden Söndü.mp4"}');
+  expect((await officeFiles(office)).videos.map(({ name }) => name)).toEqual(['fener']);
+});
+
 it('is empty for a new office', async () => { expect(await officeFiles(office)).toEqual({ channels: [], videos: [] }); });
