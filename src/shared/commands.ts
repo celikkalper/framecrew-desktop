@@ -60,6 +60,9 @@ const tag = / ?\((?:kanal|channel): [^()]*\)/;
 /** "(channel: Bread Lab)", so the agents do not have to guess. */
 const tagOf = (channel: string, lang: Lang) => ` (${word[lang]}: ${channel.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()})`;
 
+/** The channel that a text names this way. */
+export const channelIn = (text: string) => /\((?:kanal|channel): ([^()]+)\)/.exec(text)?.[1]?.trim() ?? null;
+
 /** Another channel was opened on the screen: a command that waits in the box is now for that one. */
 export const forChannel = (draft: string, channel: string | null, lang: Lang) => (channel ? draft.replace(tag, () => tagOf(channel, lang)) : draft);
 

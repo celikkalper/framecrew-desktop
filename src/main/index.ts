@@ -2,7 +2,7 @@ import { Menu, Notification, app, dialog, ipcMain, session, shell, type BrowserW
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { waitingUpdates, type Action, type AppState, type FolderInfo, type Requirements, type StartState } from '../shared/appState';
-import { chatToolNames, chatTools, isChatFont, isChatTool, type ChatState, type ChatTool } from '../shared/chat';
+import { chatToolNames, chatTools, isChatFont, isChatTool, mostChats, type ChatInfo, type ChatState, type ChatTool } from '../shared/chat';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isRuleChange, type RulesAnswer } from '../shared/rules';
 import type { VaultAnswer, VaultChoice } from '../shared/vault';
@@ -86,15 +86,16 @@ function run() {
   const lookForTools = () => { programs = new Map(chatTools.map((tool) => [tool, findTool(tool)])); };
   /** The chat belongs to the shown office, so it is not there while none is chosen or a new one is being set up. */
   const chatShown = () => settings.chatOpen && current() !== null && !['choose', 'installing', 'preparing'].includes(start.phase);
+  const infoOf = ({ id, number, channel: named, running, quiet }: ChatInfo): ChatInfo => ({ id, number, channel: named, running, quiet });
   const chatState = (): ChatState => ({
     channel, open: chatShown(), tool: settings.chatTool, font: settings.chatFont,
     tools: chatTools.map((id) => {
       const folder = current()?.folder;
       const session = folder ? chats.of(folder, id) : null;
-      return { id, installed: !!programs.get(id), setup: folder ? setupOf(id, folder) : 'done', session: session?.id ?? null, running: session?.running ?? false, connected: session?.connected ?? false };
+      return { id, installed: !!programs.get(id), setup: folder ? setupOf(id, folder) : 'done', chats: folder ? chats.all(folder, id).map(infoOf) : [], session: session?.id ?? null, running: session?.running ?? false, connected: !!session?.client };
     }),
   });
-  const namesOf = (sessions: { tool: ChatTool; folder: string }[]) => sessions.map(({ tool, folder }) => [chatToolNames[tool], ...(connections.size > 1 ? [path.basename(folder)] : [])].join(' · ')).join(', ');
+  const namesOf = (sessions: { tool: ChatTool; folder: string; channel: string | null }[]) => sessions.map(({ tool, folder, channel: named }) => [chatToolNames[tool], ...(named ? [named] : []), ...(connections.size > 1 ? [path.basename(folder)] : [])].join(' · ')).join(', ');
 
   const folderInfo = (): FolderInfo[] => [...connections.values()].map(({ folder, name, office, approvals }) => ({
     folder, name, current: folder === settings.officeFolder, open: office !== null, version: versionOf(folder), waiting: approvals.count, newVersion: approvals.newVersion,
@@ -238,7 +239,7 @@ function run() {
   }
 
   /** Asks before a running chat is closed. */
-  async function mayEnd(running: { tool: ChatTool; folder: string }[]) {
+  async function mayEnd(running: Parameters<typeof namesOf>[0]) {
     if (!running.length) return true;
     const { response } = await tell({ type: 'question', message: text().replaceChat, detail: `${namesOf(running)}\n\n${text().replaceChatText}`, buttons: [text().endChat, text().cancel], defaultId: 1, cancelId: 1 });
     return response === 0;
@@ -260,18 +261,26 @@ function run() {
       lookForTools();
       const file = programs.get(tool);
       if (!file) return refresh();
-      const before = chats.of(folder, tool);
-      if (before?.running && !await mayEnd([before])) return;
+      const running = chats.all(folder, tool).filter((chat) => chat.running);
+      // The last chat may be one that still runs, and two programs must not write into the same one.
+      if (running.length >= mostChats || (resume && running.length)) return;
       if (setupOf(tool, folder) === 'command') {
         const { response } = await tell({ type: 'question', message: text().toolSetupTitle, detail: `${text().toolSetupText}\n\n${folder}`, buttons: [text().toolSetupYes, text().cancel], defaultId: 0, cancelId: 1 });
         if (response !== 0) return;
         const { code, output } = await prepareAntigravity(folder);
         if (code !== 0) { await tell({ type: 'warning', message: text().toolSetupFailed, detail: lastLines(output, 12) }); return; }
       }
-      await chats.start(folder, tool, file, { resume, auto: tool === 'claude' && settings.chatAuto }, connections.get(folder)?.approvals.clients.map(({ id }) => id));
+      chats.start(folder, tool, file, { resume, auto: tool === 'claude' && settings.chatAuto }, connections.get(folder)?.approvals.clients.map(({ id }) => id));
       view.chatPage.focus();
     } catch (error) { await tell({ type: 'warning', message: text().chatFailed, detail: error instanceof Error ? error.message : String(error) }); }
     finally { openingChat = false; refresh(); }
+  }
+
+  async function endChat(id: unknown) {
+    const chat = chats.find(id);
+    if (!chat || (chat.running && !await mayEnd([chat]))) return;
+    await chats.close(id);
+    refresh();
   }
 
   /** Renders of all listed folders; an update waits for them. */
@@ -495,6 +504,8 @@ function run() {
     },
     setTheme: (value) => { if (isTheme(value)) { save({ theme: value }); refresh(); } },
     closeChat: () => { if (settings.chatOpen) toggleChat(); },
+    openChat: (value) => { chats.show(value); refresh(); view.chatPage.focus(); },
+    endChat: (value) => endChat(value),
     showChat: (value) => { if (isChatTool(value)) { save({ chatTool: value }); refresh(); } },
     newChat: (value) => (isChatTool(value) ? startChat(value, false) : undefined),
     continueChat: (value) => (isChatTool(value) ? startChat(value, true) : undefined),
@@ -595,6 +606,7 @@ function run() {
   const fromChat = ({ sender, senderFrame }: IpcMainEvent) => sender === view.chatPage && isOwnPage(senderFrame?.url);
   ipcMain.on('chat:attach', (event, session: unknown) => { if (fromChat(event)) chats.attach(session); });
   ipcMain.on('chat:input', (event, session: unknown, data: unknown) => { if (fromChat(event)) chats.input(session, data); });
+  ipcMain.on('chat:channel', (event, session: unknown, named: unknown) => { if (fromChat(event)) chats.setChannel(session, named); });
   ipcMain.on('chat:resize', (event, session: unknown, columns: unknown, rows: unknown) => { if (fromChat(event)) chats.resize(session, columns, rows); });
   view.chatPage.on('context-menu', (_event, { selectionText }) => Menu.buildFromTemplate([
     { label: text().copy, enabled: selectionText !== '', click: () => view.chatPage.copy() },

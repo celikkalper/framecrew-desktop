@@ -25,6 +25,7 @@ const chat: ChatBridge = {
   attach: (session) => ipcRenderer.send('chat:attach', session),
   input: (session, data) => ipcRenderer.send('chat:input', session, data),
   resize: (session, columns, rows) => ipcRenderer.send('chat:resize', session, columns, rows),
+  channel: (session, channel) => ipcRenderer.send('chat:channel', session, channel),
   onOutput: (listener) => {
     const receive = (_event: unknown, output: ChatOutput) => listener(output);
     ipcRenderer.on('chat:output', receive);

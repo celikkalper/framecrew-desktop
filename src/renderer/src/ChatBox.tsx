@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { chatFont, type ChatToolState } from '../../shared/chat';
-import { commandGroups, forChannel, goOn, mainCommands, setupOffice, withCommand, type Command } from '../../shared/commands';
+import { channelIn, commandGroups, forChannel, goOn, mainCommands, setupOffice, withCommand, type Command } from '../../shared/commands';
 import { strings, type Lang } from '../../shared/strings';
 import { officeThere, startsWork } from './chatSend';
 import type { ToolHandle } from './ChatTerminal';
@@ -75,8 +75,9 @@ export function ChatBox({ tool, channel, lang, font, terminal, draft, onDraft }:
   const send = async () => {
     if (sending || !draft.trim() || !terminal.current) return;
     setSending(true); setRefused(false);
+    // Antigravity connects to the office only when the first message is there, so there is nothing to wait for.
     // Pressing Send again after the notice sends it all the same. A folder that is not set up yet has no office tools to wait for.
-    if (tool.setup === 'done' && startsWork(draft) && !connected.current && office !== 'missing') {
+    if (tool.id === 'claude' && tool.setup === 'done' && startsWork(draft) && !connected.current && office !== 'missing') {
       setOffice('waiting');
       if (!await officeThere(() => connected.current)) { setOffice('missing'); setSending(false); return; }
     }
@@ -85,6 +86,8 @@ export function ChatBox({ tool, channel, lang, font, terminal, draft, onDraft }:
     const taken = await terminal.current.send(draft);
     sentAt.current = Date.now();
     setSending(false);
+    const named = channelIn(draft);
+    if (taken && named && tool.session !== null) window.chat.channel(tool.session, named);
     if (taken) onDraft(''); else setRefused(true);
     box.current?.focus();
   };

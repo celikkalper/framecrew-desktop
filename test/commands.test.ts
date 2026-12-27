@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { commandGroups, forChannel, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
+import { channelIn, commandGroups, forChannel, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
 
 const all = [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)];
 const of = (id: string) => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].find((known) => known.id === id)!;
@@ -27,6 +27,7 @@ it('names the channel that is open on the screen', () => {
   expect(withCommand('', of('newChannel'), 'tr', 'Margin')).toBe('Yeni kanal kur');
   expect(forChannel('Yeni video (kanal: Margin)', 'Tea (UK) $&', 'tr')).toBe('Yeni video (kanal: Tea UK $&)');
   expect(forChannel('own words', 'Tea', 'tr')).toBe('own words');
+  expect(['Yeni video (kanal: Nutmeg & Nest) çay', 'New video (channel: Tea)', 'Yeni video'].map(channelIn)).toEqual(['Nutmeg & Nest', 'Tea', null]);
 });
 
 it('has every command once, with words in both languages', () => {

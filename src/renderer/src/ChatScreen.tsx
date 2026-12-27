@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { chatToolNames, type ChatTool, type ChatToolState } from '../../shared/chat';
+import { chatToolNames, mostChats, type ChatInfo, type ChatToolState } from '../../shared/chat';
 import { strings, type Lang } from '../../shared/strings';
 import { ChatBox } from './ChatBox';
 import { ChatTerminal, type ToolHandle } from './ChatTerminal';
@@ -28,7 +28,7 @@ function Begin({ tool, lang }: { tool: ChatToolState; lang: Lang }) {
   return (
     <div className="flex flex-wrap gap-2">
       <Button variant="strong" onClick={() => void act('newChat', tool.id)}>{s.newChat}</Button>
-      {tool.setup !== 'command' && <Button onClick={() => void act('continueChat', tool.id)}>{s.continueChat}</Button>}
+      {tool.setup !== 'command' && !tool.chats.some(({ running }) => running) && <Button onClick={() => void act('continueChat', tool.id)}>{s.continueChat}</Button>}
     </div>
   );
 }
@@ -59,37 +59,67 @@ function Welcome({ tool, lang }: { tool: ChatToolState; lang: Lang }) {
   );
 }
 
+/** One tab per chat, once a tool has more than one. */
+function ChatTabs({ tool: { chats, session }, lang }: { tool: ChatToolState; lang: Lang }) {
+  const s = strings[lang];
+  const { act } = window.desktop;
+  const nameOf = ({ id, channel, number }: ChatInfo) => (!channel ? s.chatNumber(number) : chats.some((other) => other.id !== id && other.channel === channel) ? `${channel} (${number})` : channel);
+  return (
+    <nav aria-label={s.openChats} className="flex flex-wrap gap-1.5 border-b bg-card p-2">
+      {chats.map((chat) => {
+        const shown = chat.id === session;
+        const name = nameOf(chat);
+        const state = !chat.running ? s.chatOver : chat.quiet ? s.chatYourTurn : s.chatRuns;
+        return (
+          <div key={chat.id} className="flex min-w-0 items-center gap-0.5">
+            <Button aria-pressed={shown} title={`${name}: ${state}`} className="min-w-0" onClick={() => void act('openChat', chat.id)}>
+              <span className="max-w-40 truncate">{name}</span>
+              {chat.running && <span className={chat.quiet ? 'size-2 shrink-0 rounded-full bg-[#d97706]' : 'size-2 shrink-0 rounded-full bg-pass'} aria-hidden="true" />}
+              {shown ? <span className="sr-only">{state}</span> : <span className="text-xs font-normal">{state}</span>}
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label={s.endThisChat(name)} title={s.endThisChat(name)} onClick={() => void act('endChat', chat.id)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-3.5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </Button>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function ChatScreen() {
   const state = useAppState();
   const terminal = useRef<ToolHandle>(null);
-  const [drafts, setDrafts] = useState<Partial<Record<ChatTool, string>>>({});
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
   const lang = state?.lang;
   if (!state || !lang) return null;
   const { chat } = state;
   const s = strings[lang];
   const { act } = window.desktop;
   const tool = chat.tools.find(({ id }) => id === chat.tool)!;
+  const full = tool.chats.filter(({ running }) => running).length >= mostChats;
   return (
     <div className="flex h-screen">
       <Edge label={s.resizeChat} />
       <main className="flex flex-1 flex-col">
         <h1 className="sr-only">{s.chat}</h1>
         <header className="flex flex-wrap items-center gap-1.5 border-b bg-card p-2">
-          {chat.tools.map(({ id, running }) => (
+          {chat.tools.map(({ id, chats }) => (
             <Button key={id} aria-pressed={id === tool.id} onClick={() => void act('showChat', id)}>
-              {chatToolNames[id]}{running && <span className="size-2 rounded-full bg-pass" role="img" aria-label={s.chatRuns} title={s.chatRuns} />}
+              {chatToolNames[id]}{chats.some(({ running }) => running) && <span className="size-2 rounded-full bg-pass" role="img" aria-label={s.chatRuns} title={s.chatRuns} />}
             </Button>
           ))}
           <div className="ml-auto flex shrink-0 gap-1">
-            {tool.running && <Button variant="ghost" onClick={() => void act('newChat', tool.id)}>{s.newChat}</Button>}
+            {tool.running && <Button variant="ghost" disabled={full} title={full ? s.chatsFull(mostChats) : s.newChatHint} onClick={() => void act('newChat', tool.id)}>{s.newChat}</Button>}
             <Button variant="ghost" size="icon-sm" aria-label={s.closeChat} title={s.closeChat} onClick={() => void act('closeChat')}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
             </Button>
           </div>
         </header>
+        {tool.chats.length > 1 && <ChatTabs tool={tool} lang={lang} />}
         {tool.session === null ? <Welcome tool={tool} lang={lang} /> : <>
           <div className="flex-1 overflow-hidden bg-[#0b222a] py-2 pl-2"><ChatTerminal key={tool.session} ref={terminal} session={tool.session} label={chatToolNames[tool.id]} font={chat.font} /></div>
-          {tool.running && <ChatBox key={tool.session} tool={tool} channel={chat.channel} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.id] ?? ''} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.id]: text }))} />}
+          {tool.running && <ChatBox key={tool.session} tool={tool} channel={chat.channel} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.session] ?? ''} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.session!]: text }))} />}
           {!tool.running && <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-card p-2.5"><p className="text-[13px]">{s.chatEnded}</p><Begin tool={tool} lang={lang} /></div>}
         </>}
       </main>

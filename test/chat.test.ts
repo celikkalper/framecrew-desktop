@@ -47,7 +47,7 @@ it.runIf(process.platform === 'win32')('runs a tool in its folder, passes keys o
   const file = write('claude.cmd', '@echo off\r\necho started %1\r\nset /p answer=\r\necho got %answer%\r\nset /p rest=\r\n');
   let output = '';
   const sessions = new ChatSessions({ onOutput: ({ data, whole }) => { output = whole ? data : output + data; }, onChange: () => {} });
-  await sessions.start(dir, 'claude', file, { resume: true, auto: false });
+  sessions.start(dir, 'claude', file, { resume: true, auto: false });
   const { id } = sessions.of(dir, 'claude')!;
   await vi.waitFor(() => expect(output).toContain('started --continue'), 8000);
   sessions.input(id, 5); sessions.resize(id, 'x', 3); sessions.input(99, 'no');
@@ -63,7 +63,32 @@ it.runIf(process.platform === 'win32')('runs a tool in its folder, passes keys o
 it.runIf(process.platform === 'win32')('takes a new size while a tool is ending', async () => {
   const file = write('claude.cmd', '@exit /b 3\r\n');
   const sessions = new ChatSessions({ onOutput: () => {}, onChange: () => {} });
-  await sessions.start(dir, 'claude', file, { resume: false, auto: false });
+  sessions.start(dir, 'claude', file, { resume: false, auto: false });
   const { id } = sessions.of(dir, 'claude')!;
   await vi.waitFor(() => { sessions.resize(id, 90, 30); expect(sessions.running()).toHaveLength(0); }, { timeout: 8000, interval: 20 });
 }, 20_000);
+
+it.runIf(process.platform === 'win32')('runs several chats of one tool, each with its own office connection', async () => {
+  const file = write('agy.cmd', '@echo off\r\nset /p rest=\r\n');
+  const sessions = new ChatSessions({ onOutput: () => {}, onChange: () => {} }, 300);
+  const start = (known: string[] = []) => { sessions.start(dir, 'antigravity', file, { resume: false, auto: false }, known); return sessions.of(dir, 'antigravity')!; };
+  const one = start(['old']), two = start(['old']);
+  const client = (id: string) => ({ id, platform: 'antigravity' });
+  sessions.meet(dir, [client('old'), client('a')]);
+  expect([one.client, two.client]).toEqual(['a', null]);
+  sessions.meet(dir, [client('old'), client('a'), client('b')]);
+  expect(two.client).toBe('b');
+  expect([one.number, two.number, sessions.running(dir).length]).toEqual([1, 2, 2]);
+  await vi.waitFor(() => expect(one.quiet && two.quiet).toBe(true), 8000);
+  sessions.setChannel(one.id, 'Margin'); sessions.setChannel(two.id, 7);
+  expect(sessions.all(dir, 'antigravity').map(({ channel }) => channel)).toEqual(['Margin', null]);
+  sessions.show(one.id);
+  await sessions.close(one.id);
+  expect([sessions.of(dir, 'antigravity'), two.running]).toEqual([two, true]);
+  expect(start().number).toBe(1);
+  sessions.input(sessions.of(dir, 'antigravity')!.id, 'x\r');
+  await vi.waitFor(() => expect(sessions.running(dir)).toHaveLength(1), 8000);
+  start();
+  expect(sessions.all(dir, 'antigravity')).toHaveLength(2);
+  await sessions.end();
+}, 30_000);

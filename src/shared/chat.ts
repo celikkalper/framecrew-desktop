@@ -4,12 +4,27 @@ export type ChatTool = (typeof chatTools)[number];
 export const chatToolNames: Record<ChatTool, string> = { claude: 'Claude Code', antigravity: 'Antigravity' };
 export const isChatTool = (value: unknown): value is ChatTool => chatTools.includes(value as ChatTool);
 
+/** One chat of a tool. Several can run side by side, for example one for each channel. */
+export interface ChatInfo {
+  id: number;
+  number: number;
+  /** The channel its last command named. */
+  channel: string | null;
+  running: boolean;
+  /** Nothing moves on its screen: the tool has finished or asks something. */
+  quiet: boolean;
+}
+/** Chats of one tool in one folder that may be open at once; each is a program of its own. */
+export const mostChats = 5;
+
 export interface ChatToolState {
   id: ChatTool;
   installed: boolean;
   /** 'command': the office has a command that prepares the folder for this tool. 'chat': the user asks for it in the chat. */
   setup: 'done' | 'command' | 'chat';
-  /** The chat of the shown folder; it stays readable after its end. */
+  /** All chats of the shown folder, in the order they were opened. */
+  chats: ChatInfo[];
+  /** The one that is shown; it stays readable after its end. */
   session: number | null;
   running: boolean;
   /** The office's own tools have arrived in this chat. A first message before that starts work the office knows nothing about. */
@@ -34,5 +49,7 @@ export interface ChatBridge {
   attach(session: number): void;
   input(session: number, data: string): void;
   resize(session: number, columns: number, rows: number): void;
+  /** The channel that a sent command named. */
+  channel(session: number, channel: string): void;
   onOutput(listener: (output: ChatOutput) => void): () => void;
 }

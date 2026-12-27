@@ -189,6 +189,13 @@ const tr = {
   newChat: 'Yeni sohbet',
   continueChat: 'Son sohbete devam et',
   chatRuns: 'çalışıyor',
+  chatYourTurn: 'seni bekliyor',
+  chatOver: 'kapandı',
+  openChats: 'Açık sohbetler',
+  chatNumber: (number: number) => `Sohbet ${number}`,
+  endThisChat: (name: string) => `Sohbeti kapat: ${name}`,
+  newChatHint: 'Yeni bir sekmede açılır; süren sohbet çalışmaya devam eder',
+  chatsFull: (most: number) => `Aynı anda en çok ${most} sohbet açılabilir. Önce birini kapat.`,
   copy: 'Kopyala',
   paste: 'Yapıştır',
   chatIntro: (tool: string) => `${tool} bu ofisin klasöründe açılır ve kendi hesabınla çalışır.`,
@@ -238,7 +245,7 @@ const tr = {
   endChat: 'Sohbeti kapat',
   chatStops: (tools: string) => `Açık sohbet kapanır: ${tools}`,
   quitWithChat: 'Açık sohbet var. Yine de çıkılsın mı?',
-  quitWithChatText: (tools: string) => `${tools}\n\nSohbet yarım kalan işiyle kapanır. Sonra "Son sohbete devam et" ile sürdürebilirsin.`,
+  quitWithChatText: (tools: string) => `${tools}\n\nSohbet yarım kalan işiyle kapanır. Sonra "Son sohbete devam et" en son kullanılanı açar; diğerlerini aracın içinden açabilirsin.`,
 };
 
 const en: typeof tr = {
@@ -430,6 +437,13 @@ const en: typeof tr = {
   newChat: 'New chat',
   continueChat: 'Continue last chat',
   chatRuns: 'running',
+  chatYourTurn: 'your turn',
+  chatOver: 'ended',
+  openChats: 'Open chats',
+  chatNumber: (number) => `Chat ${number}`,
+  endThisChat: (name) => `Close chat: ${name}`,
+  newChatHint: 'Opens in a new tab; the running chat goes on',
+  chatsFull: (most) => `At most ${most} chats can be open at once. Close one first.`,
   copy: 'Copy',
   paste: 'Paste',
   chatIntro: (tool) => `${tool} opens in the folder of this office and works with your own account.`,
@@ -479,7 +493,7 @@ const en: typeof tr = {
   endChat: 'Close chat',
   chatStops: (tools) => `The open chat is closed: ${tools}`,
   quitWithChat: 'A chat is open. Quit anyway?',
-  quitWithChatText: (tools) => `${tools}\n\nThe chat closes with its unfinished work. You can go on later with "Continue last chat".`,
+  quitWithChatText: (tools) => `${tools}\n\nThe chat closes with its unfinished work. "Continue last chat" later opens the one used last; the others can be opened from inside the tool.`,
 };
 
 export const strings = { tr, en };

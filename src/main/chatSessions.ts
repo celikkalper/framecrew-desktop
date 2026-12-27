@@ -1,45 +1,91 @@
 import { spawn, type IPty } from 'node-pty';
-import type { ChatOutput, ChatTool } from '../shared/chat';
+import type { ChatInfo, ChatOutput, ChatTool } from '../shared/chat';
 import { chatEnvironment, launchOf } from './chatTools';
 
 /** Enough to draw the chat again after its page was reloaded. */
 const kept = 1_000_000;
 const isSize = (value: unknown): value is number => Number.isInteger(value) && Number(value) > 1 && Number(value) < 1000;
 
-interface Session { id: number; folder: string; tool: ChatTool; pty: IPty; running: boolean; output: string; seen: boolean; ended: Promise<void>;
-  /** Chats the office knew before this one began, and whether this one has reached it since. */
-  before: Set<string>; connected: boolean }
+/** A tool at work moves its clock or its text at least every second. */
+const still = 4000;
 
-/** The running tools, one per folder and tool. They go on while the panel or the window is hidden. */
+interface Session extends ChatInfo { folder: string; tool: ChatTool; pty: IPty; output: string; seen: boolean; ended: Promise<void>;
+  /** Chats the office knew before this one began, and whether this one has reached it since. */
+  before: Set<string>; client: string | null; timer?: NodeJS.Timeout }
+
+const key = (folder: string, tool: ChatTool) => `${tool} ${folder}`;
+
+/** The running tools, several per folder and tool. They go on while the panel or the window is hidden. */
 export class ChatSessions {
   private sessions: Session[] = [];
+  /** The one on the screen, for each folder and tool. */
+  private shown = new Map<string, number>();
   private last = 0;
   private size = { cols: 80, rows: 30 };
 
-  constructor(private listeners: { onOutput(output: ChatOutput): void; onChange(): void }) {}
+  constructor(private listeners: { onOutput(output: ChatOutput): void; onChange(): void }, private stillAfter = still) {}
 
-  of(folder: string, tool: ChatTool) { return this.sessions.find((session) => session.folder === folder && session.tool === tool) ?? null; }
+  all(folder: string, tool: ChatTool) { return this.sessions.filter((session) => session.folder === folder && session.tool === tool); }
+  /** The chat that is shown. */
+  of(folder: string, tool: ChatTool) { const all = this.all(folder, tool); return all.find(({ id }) => id === this.shown.get(key(folder, tool))) ?? all.at(-1) ?? null; }
+  find(id: unknown) { return this.sessions.find((session) => session.id === id) ?? null; }
   running(folder?: string) { return this.sessions.filter((session) => session.running && (!folder || session.folder === folder)); }
 
-  async start(folder: string, tool: ChatTool, file: string, how: { resume: boolean; auto: boolean }, known: string[] = []) {
-    const before = this.of(folder, tool);
-    if (before) { await this.end([before]); this.sessions = this.sessions.filter((session) => session !== before); }
+  /** Opens one more chat. It takes the place of the shown one only when that has ended. */
+  start(folder: string, tool: ChatTool, file: string, how: { resume: boolean; auto: boolean }, known: string[] = []) {
     const { program, args } = launchOf(file, how);
     const pty = spawn(program, args, { cwd: folder, env: chatEnvironment(process.env), name: 'xterm-256color', ...this.size });
     let ended = () => {};
-    const session: Session = { id: this.last += 1, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }), before: new Set(known), connected: false };
+    const old = this.of(folder, tool);
+    if (old && !old.running) this.sessions = this.sessions.filter((session) => session !== old);
+    const taken = this.all(folder, tool).map(({ number }) => number);
+    let number = 1;
+    while (taken.includes(number)) number += 1;
+    const session: Session = { id: this.last += 1, number, channel: null, quiet: false, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }), before: new Set(known), client: null };
     this.sessions.push(session);
+    this.shown.set(key(folder, tool), session.id);
+    this.moved(session);
     pty.onData((data) => {
       session.output = (session.output + data).slice(-kept);
+      this.moved(session);
       this.listeners.onOutput({ session: session.id, data });
     });
-    pty.onExit(() => { session.running = false; ended(); this.listeners.onChange(); });
+    pty.onExit(() => { session.running = false; clearTimeout(session.timer); ended(); this.listeners.onChange(); });
     this.listeners.onChange();
   }
 
-  /** The chats the office knows now. A new one of the same tool is the one that began last. */
+  private moved(session: Session) {
+    clearTimeout(session.timer);
+    if (session.quiet) { session.quiet = false; this.listeners.onChange(); }
+    if (session.running) session.timer = setTimeout(() => { session.quiet = true; this.listeners.onChange(); }, this.stillAfter);
+  }
+
+  show(id: unknown) {
+    const session = this.find(id);
+    if (session) this.shown.set(key(session.folder, session.tool), session.id);
+  }
+
+  /** Ends one chat and takes it off the screen; the one beside it is shown. */
+  async close(id: unknown) {
+    const session = this.find(id);
+    if (!session) return;
+    await this.end([session]);
+    const all = this.all(session.folder, session.tool);
+    const next = all[all.indexOf(session) + 1] ?? all[all.indexOf(session) - 1];
+    if (next && this.of(session.folder, session.tool) === session) this.show(next.id);
+    this.sessions = this.sessions.filter((one) => one !== session);
+  }
+
+  setChannel(id: unknown, channel: unknown) {
+    const session = this.find(id);
+    if (!session || typeof channel !== 'string' || !channel) return;
+    session.channel = channel.slice(0, 80);
+    this.listeners.onChange();
+  }
+
+  /** The chats the office knows now. Each new one of a tool belongs to one chat here, the oldest that has none yet. */
   meet(folder: string, clients: { id: string; platform: string | null }[]) {
-    for (const session of this.running(folder)) session.connected ||= clients.some(({ id, platform }) => platform === session.tool && !session.before.has(id));
+    for (const session of this.running(folder)) session.client ??= clients.find(({ id, platform }) => platform === session.tool && !session.before.has(id) && !this.sessions.some(({ client }) => client === id))?.id ?? null;
   }
 
   /** The page shows this chat from now on. */
