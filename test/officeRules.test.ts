@@ -51,6 +51,6 @@ it('knows the newest office, or nothing when GitHub does not answer', async () =
 it('a Mac hears only of a version that has files for it', async () => {
   const release = (tag_name: string, file: string, draft = false) => ({ tag_name, draft, prerelease: false, assets: [{ name: file }] });
   const says = (body: unknown) => () => Promise.resolve(new Response(JSON.stringify(body)));
-  expect(await latestForMac(says([release('v0.9.0', 'a.dmg', true), release('v0.8.0', 'a.exe'), release('v0.7.1', 'a.dmg'), release('v0.7.0', 'a.dmg')]))).toBe('0.7.1');
-  expect(await latestForMac(says([release('v0.8.0', 'a.exe')]))).toBeNull();
+  expect(await latestForMac(says([release('v0.9.0', 'a-mac-x64.dmg', true), release('v0.8.0', 'a.exe'), release('v0.7.2', 'a-mac-arm64.dmg'), release('v0.7.1', 'a-mac-x64.dmg'), release('v0.7.0', 'a-mac-x64.dmg')]), 'x64')).toBe('0.7.1');
+  expect(await latestForMac(says([release('v0.8.0', 'a.exe'), release('v0.7.2', 'a-mac-arm64.dmg')]), 'x64')).toBeNull();
 });

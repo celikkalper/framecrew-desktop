@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 env:
   TAG: ${{ inputs.tag }}
@@ -19,14 +18,14 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  # Opens a fresh office in the app, the way Finder starts it, on an Apple and on an Intel Mac (Alper has Intel).
+  # Each Mac adds its own file, so one that gets no machine does not hold back the other. Before that it opens a fresh office in the app, the way Finder starts it, on an Apple and on an Intel Mac (Alper has Intel).
   build:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-latest, app: mac-arm64, chip: apple }
-          - { runner: macos-15-intel, app: mac, chip: intel }
+          - { runner: macos-latest, app: mac-arm64, arch: arm64, chip: apple }
+          - { runner: macos-15-intel, app: mac, arch: x64, chip: intel }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
@@ -52,12 +51,5 @@ jobs:
             dist/*.dmg
             dist/mac-smoke.png
           retention-days: 7
-
-  # Both Macs opened the app: the files go to the page of the version.
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - run: gh run download "$GITHUB_RUN_ID" --name FrameCrew-Desktop-mac-apple --dir files
-      - run: gh release upload "$TAG" files/*.dmg --clobber
+      # The Mac opened the app: its file goes to the page of the version.
+      - run: gh release upload "$TAG" dist/*-mac-${{ matrix.arch }}.dmg --clobber
