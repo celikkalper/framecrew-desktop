@@ -19,11 +19,10 @@ export function versionOf(folder: string): string | null {
   try { return (JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8')) as { version?: string }).version ?? null; } catch { return null; }
 }
 
-const latestRelease = 'https://api.github.com/repos/celikkalper/framecrew/releases/latest';
-/** The newest published office, or null when GitHub cannot be asked. */
-export async function latestOffice(ask: typeof fetch = fetch): Promise<string | null> {
+/** The newest published office (or app), or null when GitHub cannot be asked. */
+export async function latestVersion(of: 'framecrew' | 'framecrew-desktop' = 'framecrew', ask: typeof fetch = fetch): Promise<string | null> {
   try {
-    const response = await ask(latestRelease, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
+    const response = await ask(`https://api.github.com/repos/celikkalper/${of}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
     if (!response.ok) return null;
     const { tag_name: tag } = await response.json() as { tag_name?: string };
     return /^v?(\d+\.\d+\.\d+)$/.exec(tag ?? '')?.[1] ?? null;

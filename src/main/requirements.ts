@@ -1,9 +1,13 @@
+import { execFile } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
 import type { Requirements } from '../shared/appState';
 import { runCommand } from './command';
+import { mac } from './platform';
 
 const oldestNode = 22;
 
-export const downloadPages = { getNode: 'https://nodejs.org/en/download', getGit: 'https://git-scm.com/downloads/win' };
+export const downloadPages = { getNode: 'https://nodejs.org/en/download', getGit: `https://git-scm.com/downloads/${mac ? 'mac' : 'win'}` };
 
 /** The number in "v22.1.0" or "git version 2.50.1.windows.1". */
 export const versionIn = (output: string) => /(\d+\.\d+\.\d+)/.exec(output)?.[1] ?? null;
@@ -18,8 +22,23 @@ export function joinPaths(...paths: string[]): string {
   }).join(';');
 }
 
+const mark = '__framecrew_path__';
+/** The search path in what a login shell printed; its start files may have said something before and after. */
+export const pathIn = (output: string) => output.split(mark)[1]?.trim() ?? '';
+
+/** Apps opened from Finder do not get the search path of the terminal, so the user's own shell is asked for it. */
+async function readShellPath() {
+  const shell = process.env.SHELL && path.isAbsolute(process.env.SHELL) ? process.env.SHELL : '/bin/zsh';
+  const output = await new Promise<string>((resolve) => {
+    execFile(shell, ['-ilc', `echo ${mark}; /usr/bin/printenv PATH; echo ${mark}`], { timeout: 8000 }, (_error, stdout) => resolve(stdout)).stdin?.end();
+  });
+  const usual = ['/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local', 'bin')];
+  process.env.PATH = [...new Set([...pathIn(output).split(':'), ...(process.env.PATH ?? '').split(':'), ...usual])].filter(Boolean).join(':');
+}
+
 /** A program installed while the app runs is found only through the path Windows has saved since. */
 export async function refreshPath() {
+  if (mac) return readShellPath();
   if (process.platform !== 'win32') return;
   const { code, output } = await runCommand('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
     "[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')"]);
@@ -31,7 +50,9 @@ async function look(): Promise<Requirements> {
     const { code, output } = await runCommand(program, ['--version']);
     return code === 0 ? versionIn(output) : null;
   };
-  const [node, git] = await Promise.all([version('node'), version('git')]);
+  // Without Apple's developer tools the Mac's own git is only a stand-in that opens a window when it is called.
+  const standIn = mac && (await runCommand('xcode-select', ['-p'])).code !== 0 && (await runCommand('which', ['git'])).output.trim() === '/usr/bin/git';
+  const [node, git] = await Promise.all([version('node'), standIn ? null : version('git')]);
   return { node: { ok: nodeIsEnough(node), version: node }, git: { ok: git !== null, version: git } };
 }
 

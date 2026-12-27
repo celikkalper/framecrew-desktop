@@ -12,6 +12,8 @@ const colours = { background: '#0b222a', foreground: '#f1f7f5', cursor: '#f1f7f5
 const openLink = (_event: MouseEvent, address: string) => { window.open(address); };
 
 /** What the box under the terminal can do with the tool. */
+const mac = navigator.platform.startsWith('Mac');
+
 export interface ToolHandle { send(text: string): Promise<boolean>; press(key: 'up' | 'down' | 'enter' | 'escape'): void }
 
 const screenOf = ({ buffer: { active }, rows }: Terminal) => Array.from({ length: rows }, (_, row) => active.getLine(active.baseY + row)?.translateToString(true) ?? '').join('\n');
@@ -42,7 +44,7 @@ export function ChatTerminal({ session, label, font, ref }: { session: number; l
   useEffect(() => {
     const { chat } = window;
     const terminal = new Terminal({
-      theme: colours, fontFamily: '"Cascadia Mono", Consolas, monospace', fontSize: size.current, lineHeight: 1.15, scrollback: 5000, minimumContrastRatio: 4.5,
+      theme: colours, fontFamily: '"Cascadia Mono", Consolas, Menlo, monospace', fontSize: size.current, lineHeight: 1.15, scrollback: 5000, minimumContrastRatio: 4.5,
       allowProposedApi: true, linkHandler: { activate: openLink },
     });
     const fit = new FitAddon();
@@ -57,8 +59,9 @@ export function ChatTerminal({ session, label, font, ref }: { session: number; l
     terminal.attachCustomKeyEventHandler((event) => {
       const { key, type, ctrlKey, shiftKey, altKey } = event;
       const letter = key.toLowerCase();
-      if (ctrlKey && !altKey && letter === 'v') return false; // The browser pastes.
-      if (ctrlKey && !altKey && letter === 'c' && terminal.hasSelection()) {
+      // On a Mac these are Cmd+C and Cmd+V, which the menu does; Ctrl belongs to the tool.
+      if (!mac && ctrlKey && !altKey && letter === 'v') return false; // The browser pastes.
+      if (!mac && ctrlKey && !altKey && letter === 'c' && terminal.hasSelection()) {
         if (type === 'keydown') { void navigator.clipboard.writeText(terminal.getSelection()); terminal.clearSelection(); event.preventDefault(); }
         return false;
       }

@@ -8,20 +8,36 @@ files:
   - out
   - resources
   - package.json
-  # Of the terminal library only what runs on Windows (x64).
+  # Of the terminal library only what runs; the prebuilds of other systems are left out below.
   - '!node_modules/node-pty/{src,deps,third_party,scripts,build,typings,binding.gyp}'
-  - '!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}'
   - '!node_modules/node-pty/**/*.{pdb,map,test.js}'
 # It comes ready made for every version of Electron.
 npmRebuild: false
 asarUnpack:
   - node_modules/node-pty/**
-electronLanguages: [en-US, tr]
+afterPack: build/after-pack.mjs
 win:
+  electronLanguages: [en-US, tr]
+  files:
+    - '!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}'
   target:
     - target: nsis
       arch: x64
   icon: resources/icon.png
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  artifactName: FrameCrew-Desktop-${version}-mac-${arch}.${ext}
+  icon: build/icon-mac.png
+  category: public.app-category.video
+  electronLanguages: [en, tr]
+  files:
+    - '!node_modules/node-pty/prebuilds/win32-*'
+  # Signed without a certificate: Apple's chips run nothing unsigned. The user allows the app once in the system settings.
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
 nsis:
   # For this user only, without administrator rights and without questions.
   oneClick: true

@@ -1,8 +1,9 @@
 import { Notification } from 'electron';
 import type { ApprovalChange } from './officeEvents';
+import { mac } from './platform';
 import { resource } from './resources';
 
-/** One Windows notification per waiting approval; it goes away when the approval is settled. */
+/** One notification per waiting approval; it goes away when the approval is settled. */
 export class ApprovalNotifications {
   // Kept here, otherwise a notification is garbage collected and its click is lost.
   private shown = new Map<string, { folder: string; notification: Notification }>();
@@ -13,7 +14,7 @@ export class ApprovalNotifications {
   update(folder: string, { added, removed }: ApprovalChange, title: string, office?: string) {
     for (const id of removed) this.close(id);
     for (const { id, jobId, jobTitle, title: card } of added) {
-      const notification = new Notification({ title, body: [jobTitle, card, office].filter(Boolean).join('\n'), icon: resource('icon.png') });
+      const notification = new Notification({ title, body: [jobTitle, card, office].filter(Boolean).join('\n'), ...(!mac && { icon: resource('icon.png') }) });
       notification.on('click', () => this.onClick(folder, jobId));
       notification.show();
       this.shown.set(id, { folder, notification });

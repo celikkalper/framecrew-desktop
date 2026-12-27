@@ -7,7 +7,7 @@ import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point }
 import { isRuleChange, type RulesAnswer } from '../shared/rules';
 import type { VaultAnswer, VaultChoice } from '../shared/vault';
 import { isLang, strings, type Lang } from '../shared/strings';
-import { AppUpdater } from './appUpdater';
+import { AppUpdater, appPage } from './appUpdater';
 import { ChatSessions } from './chatSessions';
 import { findTool, prepareAntigravity, setupOf, toolPages } from './chatTools';
 import { lastLines } from './command';
@@ -20,16 +20,17 @@ import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, sameP
 import { officeFiles } from './officeFiles';
 import { readRules, saveRules } from './officeRules';
 import { chooseVault, readVault } from './officeVault';
-import { isOlder, latestOffice, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
+import { isOlder, latestVersion, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
 import { OfficeWindow } from './officeWindow';
 import { bringForward, createWindow, isOwnPage, loadPage, ownPage } from './pages';
+import { mac } from './platform';
 import { checkRequirements, downloadPages, refreshPath } from './requirements';
 import { readSettings, saveSettings } from './settings';
 import { OfficeTray, folderMenu } from './tray';
 
 /** A restart of the office is mostly shorter than this; then the window just stays. */
 const closedAfter = 6000;
-/** How Windows starts the app at sign-in: only the icon next to the clock. */
+/** How Windows starts the app at sign-in: only the icon next to the clock. A Mac says it itself (wasOpenedAtLogin). */
 const loginArguments = ['--hidden'];
 
 function run() {
@@ -53,7 +54,7 @@ function run() {
   const time = () => timeFor(settings.theme, new Date().getHours());
   const current = () => (settings.officeFolder ? connections.get(settings.officeFolder) ?? null : null);
 
-  const view = new OfficeWindow({ hidden: process.argv.includes('--hidden') });
+  const view = new OfficeWindow({ hidden: process.argv.includes('--hidden') || (mac && app.getLoginItemSettings().wasOpenedAtLogin) });
   const notifications = new ApprovalNotifications((folder, jobId) => {
     view.bringForward();
     const connection = connections.get(folder);
@@ -69,9 +70,9 @@ function run() {
   let updateNotice: Notification | undefined;
   /** The Update button was pressed while the app's new version was still downloading. */
   let installWhenReady = false;
-  const updater = new AppUpdater(app.isPackaged, () => refresh(), (version) => {
+  const updater = new AppUpdater(app.isPackaged, app.getVersion(), () => refresh(), (version) => {
     if (installWhenReady && !busy) { installWhenReady = false; void installApp(true); return; }
-    updateNotice = new Notification({ title: text().appReady(version), body: text().appReadyHint });
+    updateNotice = new Notification({ title: mac ? text().appAvailable(version) : text().appReady(version), body: mac ? text().appAvailableHint : text().appReadyHint });
     updateNotice.on('click', () => { view.bringForward(); void update(); });
     updateNotice.show();
   });
@@ -319,12 +320,13 @@ function run() {
     updating = true;
     try {
       const folder = current()?.folder;
-      const [latest] = await Promise.all([folder ? latestOffice() : null, updater.check()]);
+      const [latest] = await Promise.all([folder ? latestVersion() : null, updater.check()]);
       const officeNow = folder ? versionOf(folder) : null;
       const found = latest ?? newOffice();
       const office = found && isOlder(officeNow, found) ? found : null;
       const { status, version = '' } = updater.state;
-      const appComes = status === 'ready' || status === 'downloading';
+      const download = status === 'available';
+      const appComes = status === 'ready' || status === 'downloading' || download;
       const versions = [text().appVersion(app.getVersion()), ...(officeNow ? [text().officeVersion(officeNow)] : [])].join(' · ');
       if (!office && !appComes) {
         const unknown = status === 'failed' || (folder !== undefined && !found);
@@ -334,9 +336,10 @@ function run() {
       const video = rendering();
       if (video) { await tell({ type: 'info', message: text().renderRuns(video) }); return; }
       const steps = [office ? `${text().officeVersion(officeNow ?? '')} → ${office}` : '', appComes ? `${text().appVersion(app.getVersion())} → ${version}` : ''].filter(Boolean).join('\n');
-      const { response } = await tell({ type: 'question', message: text().updateQuestion, detail: [steps, office ? text().updateOfficeNote : '', appComes ? text().appReadyText : '', appComes ? chatNote() : ''].filter(Boolean).join('\n\n'), buttons: [text().update, text().cancel], defaultId: 0, cancelId: 1 });
+      const { response } = await tell({ type: 'question', message: text().updateQuestion, detail: [steps, office ? text().updateOfficeNote : '', download ? text().appDownloadText : appComes ? text().appReadyText : '', appComes && !download ? chatNote() : ''].filter(Boolean).join('\n\n'), buttons: [download && !office ? text().openDownload : text().update, text().cancel], defaultId: 0, cancelId: 1 });
       if (response !== 0 || busy) return;
       if (office && !await updateShownOffice(appComes ? text().appNext : '')) return;
+      if (download) return void await shell.openExternal(appPage);
       if (updater.state.status === 'ready') return void await installApp(false);
       if (updater.state.status !== 'downloading') return;
       installWhenReady = true;
@@ -353,7 +356,7 @@ function run() {
     if (settingsWindow) return bringForward(settingsWindow);
     const window = createWindow({ width: 760, height: 760, minWidth: 400, minHeight: 400, title: text().settings, maximizable: false }, isOwnPage);
     settingsWindow = window;
-    window.setMenu(null);
+    if (!mac) window.setMenu(null);
     window.on('page-title-updated', (event) => event.preventDefault());
     // Not 'ready-to-show': it does not come while the main window holds two pages.
     window.webContents.once('dom-ready', () => window.show());
@@ -406,6 +409,7 @@ function run() {
 
   /** Of the office; the window holds two pages, so the menu roles for this do not know which one is meant. */
   const zoom = (step: number) => view.page.setZoomLevel(step ? view.page.getZoomLevel() + step : 0);
+  const quitItem = (): MenuItemConstructorOptions => ({ label: text().quit, accelerator: 'CmdOrCtrl+Q', click: () => void quit() });
   const officesMenu = (folders: FolderInfo[]): MenuItemConstructorOptions[] => [
     ...folderMenu(folders, (folder) => void showFolder(folder)),
     ...(folders.length ? [{ type: 'separator' as const }] : []),
@@ -419,8 +423,8 @@ function run() {
       { type: 'separator' },
       { label: text().fullScreen, role: 'togglefullscreen' },
     ] },
-    { type: 'separator' },
-    { label: text().quit, accelerator: 'CmdOrCtrl+Q', click: () => void quit() },
+    // On a Mac it is in the menu of the app.
+    ...(mac ? [] : [{ type: 'separator' as const }, quitItem()]),
   ];
   function openMenu(items: MenuItemConstructorOptions[], { x, y }: Point) {
     const factor = view.page.getZoomFactor();
@@ -428,7 +432,7 @@ function run() {
   }
   const openOfficesMenu = (at: Point) => openMenu(officesMenu(folderInfo()), at);
 
-  /** The finished videos and the channels of the shown office, to open their folders in Explorer. */
+  /** The finished videos and the channels of the shown office, to open their folders in Explorer or Finder. */
   async function openFilesMenu(at: Point) {
     const office = current()?.folder;
     if (!office) return;
@@ -440,11 +444,24 @@ function run() {
 
   /** Mostly not visible, since the same buttons are in the page; it carries the shortcuts, and is shown when they could not be placed. */
   function buildMenu(folders: FolderInfo[]) {
+    const settingsItem: MenuItemConstructorOptions = { label: updates() ? `${text().settings} (${updates()})` : text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings };
+    if (mac) {
+      const t = text();
+      const line = { type: 'separator' as const };
+      // Copy and paste work on a Mac only through a menu that has them.
+      Menu.setApplicationMenu(Menu.buildFromTemplate([
+        { label: app.name, submenu: [settingsItem, line, { label: t.hideApp, role: 'hide' }, { label: t.hideOthers, role: 'hideOthers' }, line, quitItem()] },
+        { label: t.edit, submenu: [{ label: t.undo, role: 'undo' }, { label: t.redo, role: 'redo' }, line, { label: t.cut, role: 'cut' }, { label: t.copy, role: 'copy' }, { label: t.paste, role: 'paste' }, { label: t.selectAll, role: 'selectAll' }] },
+        { label: t.office, submenu: [{ label: t.chat, enabled: folders.length > 0, click: toggleChat }, { label: t.files, enabled: folders.length > 0, click: () => void openFilesMenu({ x: 0, y: 0 }) }, line, ...officesMenu(folders)] },
+        { label: t.window, submenu: [{ label: t.minimize, role: 'minimize' }, { label: t.closeWindow, role: 'close' }] },
+      ]));
+      return;
+    }
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       // Without a submenu it is a button on the bar.
       { label: text().chat, enabled: folders.length > 0, click: toggleChat },
       { label: text().files, enabled: folders.length > 0, click: () => void openFilesMenu({ x: 0, y: 0 }) },
-      { label: updates() ? `${text().settings} (${updates()})` : text().settings, accelerator: 'CmdOrCtrl+,', click: openSettings },
+      settingsItem,
       { label: text().offices, submenu: officesMenu(folders) },
     ]));
   }
@@ -566,7 +583,7 @@ function run() {
   view.window.on('close', (event) => {
     if (quitting) return;
     event.preventDefault();
-    view.window.hide();
+    view.hide();
     if (settings.trayHintShown) return;
     new Notification({ title: text().inTrayTitle, body: text().inTrayText }).show();
     save({ trayHintShown: true });
@@ -574,6 +591,8 @@ function run() {
   // Windows is shutting down or the user signs out: no questions, no hiding.
   view.window.on('query-session-end', () => { quitting = true; });
   app.on('second-instance', () => view.bringForward());
+  // A click on the icon in the Dock.
+  app.on('activate', () => view.bringForward());
   app.on('before-quit', (event) => { if (!quitting) { event.preventDefault(); void quit(); } });
   // The office only copies text; it needs no camera, location or the like.
   session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === 'clipboard-sanitized-write'));
@@ -592,4 +611,4 @@ function run() {
 // Windows shows notifications only for a known app; without an installer that is the Electron program itself.
 app.setAppUserModelId(app.isPackaged ? 'com.celikkalper.framecrew-desktop' : process.execPath);
 if (!app.requestSingleInstanceLock()) app.quit();
-else void app.whenReady().then(run);
+else void app.whenReady().then(() => (mac ? refreshPath() : undefined)).then(run);

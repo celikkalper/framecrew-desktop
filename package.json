@@ -20,7 +20,9 @@
     "start": "electron-vite build && electron .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "installer": "electron-vite build && electron-builder --win --publish never"
+    "installer": "electron-vite build && electron-builder --win --publish never",
+    "installer:mac": "electron-vite build && electron-builder --mac --publish never",
+    "smoke:mac": "node test/macSmoke.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",

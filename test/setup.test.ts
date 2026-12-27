@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nameOf } from '../src/main/officeConnection';
 import { downloadOffice, placeFor } from '../src/main/officeInstaller';
 import { isOlder, renderingIn, updateOffice, versionOf, withoutChatter } from '../src/main/officeUpdater';
-import { joinPaths, nodeIsEnough, versionIn } from '../src/main/requirements';
+import { joinPaths, nodeIsEnough, pathIn, versionIn } from '../src/main/requirements';
 
 let dir: string;
 const write = (name: string, text: string) => { const file = path.join(dir, name); mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, text); };
@@ -23,6 +23,11 @@ describe('requirements', () => {
   it('adds only new places to the search path', () => {
     expect(joinPaths('C:\\A;C:\\B\\', 'c:\\b;C:\\C;;')).toBe('C:\\A;C:\\B\\;C:\\C');
   });
+});
+
+it('finds the search path in what a login shell prints', () => {
+  expect(pathIn('Welcome\n__framecrew_path__\n/opt/homebrew/bin:/usr/bin\n__framecrew_path__\nbye')).toBe('/opt/homebrew/bin:/usr/bin');
+  expect(pathIn('')).toBe('');
 });
 
 describe('a new office', () => {

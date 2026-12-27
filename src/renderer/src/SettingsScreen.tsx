@@ -31,7 +31,7 @@ export function SettingsScreen() {
   const { act } = window.desktop;
   const busy = start.phase === 'installing' || start.phase === 'updating';
   const shown = folders.find(({ current }) => current);
-  const appNote: Partial<Record<AppUpdate['status'], string>> = { checking: s.lookingForUpdate, current: s.upToDate, ready: s.appReady(appUpdate.version ?? ''), downloading: s.downloading(appUpdate.version ?? '', appUpdate.percent ?? 0), failed: s.updateFailed };
+  const appNote: Partial<Record<AppUpdate['status'], string>> = { checking: s.lookingForUpdate, current: s.upToDate, ready: s.appReady(appUpdate.version ?? ''), available: s.appAvailable(appUpdate.version ?? ''), downloading: s.downloading(appUpdate.version ?? '', appUpdate.percent ?? 0), failed: s.updateFailed };
   const office = JSON.stringify([shown?.folder, shown?.open, shown?.version]);
   const updates = waitingUpdates(shown?.newVersion ?? null, appUpdate);
 

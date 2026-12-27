@@ -1,20 +1,24 @@
 import updater from 'electron-updater';
 import type { AppUpdate } from '../shared/appState';
+import { isOlder, latestVersion } from './officeUpdater';
+import { mac } from './platform';
 
+export const appPage = 'https://github.com/celikkalper/framecrew-desktop/releases/latest';
 const every = 3 * 60 * 60_000;
 
 /**
  * New versions of this app, from the releases of its repository. They are looked for and downloaded in the background;
- * the user installs one with a click, or it is installed when the app is quit.
+ * the user installs one with a click, or it is installed when the app is quit. On a Mac an app without Apple's certificate cannot
+ * replace itself: there a new version is only announced ('available'), and the user downloads it.
  */
 export class AppUpdater {
   state: AppUpdate;
   private timer: NodeJS.Timeout | undefined;
   private asking: Promise<void> | undefined;
 
-  constructor(installed: boolean, private onChange: () => void, private onReady: (version: string) => void) {
+  constructor(installed: boolean, private current: string, private onChange: () => void, private onReady: (version: string) => void) {
     this.state = { status: installed ? 'idle' : 'unavailable' };
-    if (!installed) return;
+    if (!installed || mac) return;
     const { autoUpdater } = updater;
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
@@ -40,6 +44,7 @@ export class AppUpdater {
   }
   private async ask() {
     if (['unavailable', 'downloading', 'ready'].includes(this.state.status)) return;
+    if (mac) return this.look();
     this.set({ status: 'checking' });
     try {
       const result = await updater.autoUpdater.checkForUpdates();
@@ -48,10 +53,20 @@ export class AppUpdater {
     } catch { this.set({ status: 'failed' }); }
   }
 
+  private async look() {
+    const known = this.state.version;
+    if (!known) this.set({ status: 'checking' });
+    const version = await latestVersion('framecrew-desktop');
+    if (!version) { if (!known) this.set({ status: 'failed' }); return; }
+    if (!isOlder(this.current, version)) return this.set({ status: 'current' });
+    this.set({ status: 'available', version });
+    if (version !== known) this.onReady(version);
+  }
+
   /** Closes the app, installs and opens it again. */
   install() { updater.autoUpdater.quitAndInstall(true, true); }
   /** Whether quitting may install the downloaded version. */
-  installOnQuit(allowed: boolean) { updater.autoUpdater.autoInstallOnAppQuit = allowed; }
+  installOnQuit(allowed: boolean) { if (!mac) updater.autoUpdater.autoInstallOnAppQuit = allowed; }
 
   private set(state: AppUpdate) { this.state = state; this.onChange(); }
 }

@@ -23,9 +23,10 @@ export interface StartState {
 }
 
 export interface FolderInfo { folder: string; name: string; current: boolean; open: boolean; version: string | null; waiting: number; newVersion: string | null }
-export interface AppUpdate { status: 'unavailable' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'failed'; version?: string; percent?: number }
-/** The number on Settings: a newer office and an app version that is ready to install. */
-export const waitingUpdates = (newOffice: string | null, app: AppUpdate) => Number(newOffice !== null) + Number(app.status === 'ready');
+/** 'available': on a Mac, where the user downloads the new version. */
+export interface AppUpdate { status: 'unavailable' | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'available' | 'failed'; version?: string; percent?: number }
+/** The number on Settings: a newer office and an app version that is ready to install or download. */
+export const waitingUpdates = (newOffice: string | null, app: AppUpdate) => Number(newOffice !== null) + Number(app.status === 'ready' || app.status === 'available');
 
 export interface AppState {
   start: StartState;

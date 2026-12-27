@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readRules, saveRules } from '../src/main/officeRules';
-import { latestOffice } from '../src/main/officeUpdater';
+import { latestVersion } from '../src/main/officeUpdater';
 import { isRuleChange } from '../src/shared/rules';
 
 let server: Server | undefined;
@@ -42,8 +42,8 @@ describe('rules of the office', () => {
 
 it('knows the newest office, or nothing when GitHub does not answer', async () => {
   const says = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
-  expect(await latestOffice(says(200, { tag_name: 'v1.27.0' }))).toBe('1.27.0');
-  expect(await latestOffice(says(200, { tag_name: 'nightly' }))).toBeNull();
-  expect(await latestOffice(says(403, {}))).toBeNull();
-  expect(await latestOffice(() => Promise.reject(new Error('offline')))).toBeNull();
+  expect(await latestVersion('framecrew', says(200, { tag_name: 'v1.27.0' }))).toBe('1.27.0');
+  expect(await latestVersion('framecrew', says(200, { tag_name: 'nightly' }))).toBeNull();
+  expect(await latestVersion('framecrew', says(403, {}))).toBeNull();
+  expect(await latestVersion('framecrew', () => Promise.reject(new Error('offline')))).toBeNull();
 });

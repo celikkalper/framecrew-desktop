@@ -3,11 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 import type { ChatTool, ChatToolState } from '../shared/chat';
 import { runCommand } from './command';
+import { mac } from './platform';
 
+/** Homebrew and npm on a Mac. */
+const macPlaces = mac ? ['/opt/homebrew/bin', '/usr/local/bin'] : [];
 /** Where the tools' own installers put them, in case the search path is older than the installation. */
 const programs: Record<ChatTool, { name: string; places: (env: NodeJS.ProcessEnv) => (string | undefined)[] }> = {
-  claude: { name: 'claude', places: (env) => [path.join(os.homedir(), '.local', 'bin'), env.APPDATA && path.join(env.APPDATA, 'npm')] },
-  antigravity: { name: 'agy', places: (env) => [env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'agy', 'bin')] },
+  claude: { name: 'claude', places: (env) => [path.join(os.homedir(), '.local', 'bin'), env.APPDATA && path.join(env.APPDATA, 'npm'), ...macPlaces] },
+  antigravity: { name: 'agy', places: (env) => [env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'agy', 'bin'), path.join(os.homedir(), '.local', 'bin'), ...macPlaces] },
 };
 export const toolPages: Record<ChatTool, string> = { claude: 'https://code.claude.com/docs/en/setup', antigravity: 'https://antigravity.google/docs/install/?tab=cli' };
 
@@ -32,7 +35,8 @@ export function launchOf(file: string, resume: boolean, env: NodeJS.ProcessEnv =
 /** The user's own surroundings, without what only belongs to this app or to the Claude chat that may have started it. */
 export function chatEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
   const foreign = (name: string) => name.startsWith('ELECTRON_') || (env.CLAUDECODE !== undefined && /^(CLAUDECODE|CLAUDE_CODE_.*|CLAUDE_AGENT_.*)$/.test(name));
-  return { ...Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined && !foreign(entry[0]))), COLORTERM: 'truecolor' };
+  // An app opened from Finder has no language, and then a terminal program may not write ş, ğ and ı.
+  return { ...(mac && { LANG: 'en_US.UTF-8' }), ...Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined && !foreign(entry[0]))), COLORTERM: 'truecolor' };
 }
 
 export function setupOf(tool: ChatTool, folder: string): ChatToolState['setup'] {

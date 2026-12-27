@@ -15,7 +15,7 @@ Electron + TypeScript app that shows the office of a `celikkalper/framecrew` fol
 
 ## Stages
 
-1a trial (window, tray, quit question, approval notification) → Alper approves → 1b installer, first-run setup, several folders, updates, settings → 1c Mac and Linux → 2 chat inside the app. Alper moved the chat panel with Claude Code and Antigravity (0.3.0) before 1c; Codex, Mac and Linux come later. Do not start a stage before Alper approved the one before.
+1a trial (window, tray, quit question, approval notification) → Alper approves → 1b installer, first-run setup, several folders, updates, settings → 1c Mac and Linux → 2 chat inside the app. Alper moved the chat panel with Claude Code and Antigravity (0.3.0) before 1c; on 27 December 2026 he asked for the Mac app; Codex and Linux come later. Do not start a stage before Alper approved the one before.
 
 ## Code
 
@@ -29,5 +29,6 @@ Electron + TypeScript app that shows the office of a `celikkalper/framecrew` fol
 - `VaultSection.tsx` and `officeVault.ts` choose the office's Obsidian vault through its `/obsidian` (1.30.0). The office does the syncing, of the user's own rules too; the app only picks the folder in a dialog of the main process and asks before notes of two offices could mix.
 - `src/preload/officeBar.ts` puts Chat, Files, Settings and Offices into the top row of the office page and hides what the app's settings have instead: the office's language and theme switches, its version and its own notice of a new version (`#new-version`). New versions are a red number on Settings (`waitingUpdates`), also on the "Menü" button of a narrow window. Alper wants this row short (27 December 2026): put new things into Settings or the chat panel first. It relies on `header #menu`, the lucide sun and moon icons and the TR/EN toggle group; when `#menu` is missing, the menu bar is shown instead. The page's scripts get no bridge.
 - The browser is kept closed with `BROWSER=none` (see `startEnvironment`). `--no-browser` is passed too, for when the office supports it.
+- Mac: `platform.ts` says where it differs. Apps opened from Finder have hardly any search path, so `refreshPath()` asks the user's shell for it before anything starts. The menu needs its Edit part, or copy and paste do nothing. The app is signed without a certificate (`identity: '-'`), so it cannot replace itself: `appUpdater.ts` only announces a version (`available`). It can be built only on a Mac: the `mac` job of `ci.yml` does it on every push and opens a fresh office in it (`test/macSmoke.mjs`).
 - `npm run dev`, `npm start`, `npm test`, `npm run typecheck`, `npm run installer`.
 - A pushed `v*` tag builds a draft release (`.github/workflows/release.yml`). Pushing a tag and publishing the draft both need Alper's yes.

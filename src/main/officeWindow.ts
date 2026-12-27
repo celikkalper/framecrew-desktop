@@ -1,5 +1,6 @@
 import { BaseWindow, WebContentsView } from 'electron';
 import { isAddressOf } from './addresses';
+import { mac } from './platform';
 import { bringForward, isOwnPage, limitPage, loadPage, ownPage, pagePreferences, windowLook } from './pages';
 
 /** Time for the office page to draw its top row. */
@@ -55,7 +56,7 @@ export class OfficeWindow {
   get page() { return this.office.webContents; }
   get chatPage() { return this.side.webContents; }
 
-  private showMenuBar(visible: boolean) { this.window.setMenuBarVisibility(visible); this.arrange(); }
+  private showMenuBar(visible: boolean) { if (!mac) this.window.setMenuBarVisibility(visible); this.arrange(); }
 
   private arrange() {
     const { width, height } = this.window.getContentBounds();
@@ -101,6 +102,13 @@ export class OfficeWindow {
   barPlaced() {
     clearTimeout(this.unplaced);
     this.showMenuBar(false);
+  }
+
+  hide() {
+    if (!mac || !this.window.isFullScreen()) return this.window.hide();
+    // A hidden full-screen window leaves a black screen on a Mac.
+    this.window.once('leave-full-screen', () => this.window.hide());
+    this.window.setFullScreen(false);
   }
 
   bringForward() { bringForward(this.window); }

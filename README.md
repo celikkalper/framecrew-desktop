@@ -10,6 +10,12 @@ Opens the [FrameCrew](https://github.com/celikkalper/framecrew) office in a wind
 2. The app is not signed, so Windows may warn about an unknown publisher: choose **More info**, then **Run anyway**.
 3. Choose your FrameCrew folder, or let the app set up a new office. For a new one, Node.js 22 (or newer) and Git are needed; the app checks both and opens their download pages.
 
+### Mac
+
+1. Download the file for your Mac from [Releases](https://github.com/celikkalper/framecrew-desktop/releases): `...-mac-arm64.dmg` for Apple chips (M1 and later), `...-mac-x64.dmg` for Intel. The Apple menu → About This Mac says which one you have.
+2. Open it and drag **FrameCrew Desktop** to **Applications**, then open it there. The Mac blocks it the first time, because the app has no Apple certificate: go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. This is needed once per version.
+3. Go on as in step 3 above. On a Mac the app tells you about its own new versions and opens the download page; the office is updated by the app itself. The app's settings are in `~/Library/Application Support/framecrew-desktop`; delete that folder too when you remove the app.
+
 ![Drawing of the Windows warning: 1. More info, 2. Run anyway](docs/unknown-publisher.svg)
 
 ## Good to know
@@ -60,6 +66,12 @@ A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the insta
 1. [Releases](https://github.com/celikkalper/framecrew-desktop/releases) sayfasından `FrameCrew-Desktop-Setup-x.y.z.exe` dosyasını indirip aç. Yönetici izni gerekmez.
 2. Uygulama imzalı değildir, bu yüzden Windows "bilinmeyen yayıncı" uyarısı gösterebilir: **Ek bilgi**, sonra **Yine de çalıştır** (yukarıdaki çizim).
 3. FrameCrew klasörünü seç ya da yeni ofis kurdur. Yeni ofis için Node.js 22 (ya da üstü) ve Git gerekir; uygulama ikisini de denetler ve indirme sayfalarını açar.
+
+**Mac'te kurulum**
+
+1. [Releases](https://github.com/celikkalper/framecrew-desktop/releases) sayfasından Mac'ine uyan dosyayı indir: Apple çipli (M1 ve sonrası) için `...-mac-arm64.dmg`, Intel için `...-mac-x64.dmg`. Hangisi olduğu Apple menüsü → Bu Mac Hakkında'da yazar.
+2. Dosyayı aç, **FrameCrew Desktop**'ı **Uygulamalar**'a sürükle ve oradan aç. Uygulamanın Apple sertifikası olmadığı için Mac ilk açılışta engeller: **Sistem Ayarları → Gizlilik ve Güvenlik** sayfasında aşağı in, **Yine de Aç**'a bas. Her sürümde bir kez gerekir.
+3. Yukarıdaki 3. adımla sürdür. Mac'te uygulama kendi yeni sürümünü haber verir ve indirme sayfasını açar; ofisi yine kendisi günceller. Ayarları `~/Library/Application Support/framecrew-desktop` klasöründedir; uygulamayı kaldırınca o klasörü de sil.
 
 **Bilmen gerekenler**
 

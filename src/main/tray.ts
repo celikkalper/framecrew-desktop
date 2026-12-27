@@ -1,6 +1,7 @@
 import { Menu, Tray, nativeImage, type MenuItemConstructorOptions } from 'electron';
 import type { FolderInfo } from '../shared/appState';
 import type { strings } from '../shared/strings';
+import { mac } from './platform';
 import { resource } from './resources';
 
 export interface TrayActions { show(): void; showFolder(folder: string): void; settings(): void; openLog(): void; quit(): void }
@@ -13,7 +14,10 @@ export const folderMenu = (folders: FolderInfo[], show: (folder: string) => void
 export class OfficeTray {
   private tray = new Tray(resource('tray.png'));
 
-  constructor(private actions: TrayActions) { this.tray.on('click', () => this.actions.show()); }
+  constructor(private actions: TrayActions) {
+    // On a Mac a click opens the menu.
+    if (!mac) this.tray.on('click', () => this.actions.show());
+  }
 
   update(text: (typeof strings)['tr'], folders: FolderInfo[]) {
     const waiting = folders.reduce((sum, folder) => sum + folder.waiting, 0);

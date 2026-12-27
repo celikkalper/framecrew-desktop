@@ -24,3 +24,27 @@ jobs:
           cache: npm
       - run: npm ci
       - run: ${{ matrix.command }}
+
+  # Builds the Mac app and opens a fresh office in it, the way Finder starts it. The files can be downloaded from the run for a week.
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run installer:mac
+      - run: git clone --quiet --branch main https://github.com/celikkalper/framecrew.git "$RUNNER_TEMP/framecrew"
+      - run: npm run smoke:mac -- "dist/mac-arm64/FrameCrew Desktop.app" "$RUNNER_TEMP/framecrew"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: FrameCrew-Desktop-mac
+          path: |
+            dist/*.dmg
+            dist/mac-smoke.png
+          retention-days: 7
