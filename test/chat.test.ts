@@ -28,8 +28,9 @@ it('starts a tool only with its fixed command', () => {
 });
 
 it('keeps the settings of the user but not those of the chat that started the app', () => {
-  expect(chatEnvironment({ A: '1', CLAUDE_CODE_USE_X: '1', ELECTRON_RUN_AS_NODE: '1' })).toEqual({ A: '1', CLAUDE_CODE_USE_X: '1', COLORTERM: 'truecolor' });
-  expect(chatEnvironment({ A: '1', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'x' })).toEqual({ A: '1', COLORTERM: 'truecolor' });
+  const language = process.platform === 'darwin' ? { LANG: 'en_US.UTF-8' } : {};
+  expect(chatEnvironment({ A: '1', CLAUDE_CODE_USE_X: '1', ELECTRON_RUN_AS_NODE: '1' })).toEqual({ ...language, A: '1', CLAUDE_CODE_USE_X: '1', COLORTERM: 'truecolor' });
+  expect(chatEnvironment({ A: '1', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'x' })).toEqual({ ...language, A: '1', COLORTERM: 'truecolor' });
 });
 
 it('knows whether the office is prepared for a tool', () => {
