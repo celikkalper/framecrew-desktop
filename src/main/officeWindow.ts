@@ -26,6 +26,9 @@ export class OfficeWindow {
   /** The office on the window; null while the start screen is shown. */
   private shown: { folder: string; origin: string } | null = null;
   private chat = { open: false, width: 0 };
+  /** The office shows a video on the whole screen; the chat and the menu bar wait until it is over. */
+  private filled = false;
+  private menuBar = false;
 
   constructor({ hidden }: { hidden: boolean }) {
     this.window = new BaseWindow({ ...windowLook, width: 1440, height: 900, minWidth: 640, minHeight: 600, show: false });
@@ -51,6 +54,8 @@ export class OfficeWindow {
       // An office with another top row, or without one: the menu bar has the same buttons.
       else this.unplaced = setTimeout(() => this.showMenuBar(true), barTime);
     });
+    this.page.on('enter-html-full-screen', () => this.fill(true));
+    this.page.on('leave-html-full-screen', () => this.fill(false));
     if (!hidden) this.page.once('dom-ready', () => this.window.show());
     void loadPage(this.chatPage, `${ownPage}#chat`);
   }
@@ -58,11 +63,21 @@ export class OfficeWindow {
   get page() { return this.office.webContents; }
   get chatPage() { return this.side.webContents; }
 
-  private showMenuBar(visible: boolean) { if (!mac) this.window.setMenuBarVisibility(visible); this.arrange(); }
+  private showMenuBar(visible: boolean) {
+    this.menuBar = visible;
+    if (!mac) this.window.setMenuBarVisibility(visible && !this.filled);
+    this.arrange();
+  }
+
+  private fill(filled: boolean) {
+    this.filled = filled;
+    this.showMenuBar(this.menuBar);
+  }
 
   private arrange() {
     const { width, height } = this.window.getContentBounds();
-    const chat = this.chat.open ? chatWidth(this.chat.width, width) : 0;
+    const chat = this.chat.open && !this.filled ? chatWidth(this.chat.width, width) : 0;
+    this.side.setVisible(chat > 0);
     this.office.setVisible(chat < width);
     if (chat < width) this.office.setBounds({ x: 0, y: 0, width: width - chat, height });
     if (chat) this.side.setBounds({ x: width - chat, y: 0, width: chat, height });
@@ -71,7 +86,6 @@ export class OfficeWindow {
   private paint() {
     this.office.setVisible(false);
     this.side.setVisible(false);
-    this.side.setVisible(this.chat.open);
     this.arrange();
     if (this.window.isFocused()) this.active.webContents.focus();
   }
@@ -80,7 +94,6 @@ export class OfficeWindow {
     const changed = this.chat.open !== open;
     if (!changed && this.chat.width === width) return;
     this.chat = { open, width };
-    this.side.setVisible(open);
     this.arrange();
     if (!changed) return;
     this.active = open ? this.side : this.office;

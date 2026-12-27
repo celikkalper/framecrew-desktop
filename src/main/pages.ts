@@ -21,6 +21,11 @@ export function limitPage(webContents: WebContents, belongs: (url: string) => bo
   webContents.setWindowOpenHandler(({ url }) => { outside(url); return { action: 'deny' }; });
 }
 
+/** Pages may copy text, and the office may show a video on the whole screen. No camera, location or the like. */
+export function limitPermissions(office: WebContents) {
+  office.session.setPermissionRequestHandler((page, permission, answer) => answer(permission === 'clipboard-sanitized-write' || (permission === 'fullscreen' && page === office)));
+}
+
 export function createWindow(options: BrowserWindowConstructorOptions, belongs: (url: string) => boolean): BrowserWindow {
   const window = new BrowserWindow({ show: false, ...windowLook, ...options, webPreferences: pagePreferences });
   limitPage(window.webContents, belongs);

@@ -1,4 +1,4 @@
-import { Menu, Notification, app, dialog, ipcMain, session, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
+import { Menu, Notification, app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { waitingUpdates, type Action, type AppState, type FolderInfo, type Requirements, type StartState } from '../shared/appState';
@@ -24,7 +24,7 @@ import { readRules, saveRules } from './officeRules';
 import { chooseVault, readVault } from './officeVault';
 import { isOlder, latestVersion, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
 import { OfficeWindow } from './officeWindow';
-import { bringForward, createWindow, isOwnPage, loadPage, ownPage } from './pages';
+import { bringForward, createWindow, isOwnPage, loadPage, ownPage, limitPermissions } from './pages';
 import { mac } from './platform';
 import { checkRequirements, downloadPages, refreshPath } from './requirements';
 import { readSettings, saveSettings } from './settings';
@@ -631,8 +631,7 @@ function run() {
   // A click on the icon in the Dock.
   app.on('activate', () => view.bringForward());
   app.on('before-quit', (event) => { if (!quitting) { event.preventDefault(); void quit(); } });
-  // The office only copies text; it needs no camera, location or the like.
-  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === 'clipboard-sanitized-write'));
+  limitPermissions(view.page);
 
   for (const folder of settings.officeFolders) if (isOfficeFolder(folder)) connect(folder);
   lookForTools();
