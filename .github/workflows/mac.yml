@@ -1,0 +1,63 @@
+# Makes the Mac files of a version that already has a release and adds them to its page. Only started by hand, when Alper asks for
+# it: Actions, Mac, Run workflow. GitHub's Mac machines often have a long queue, so an ordinary version does not wait for them.
+name: Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version to build, for example v0.7.1
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  TAG: ${{ inputs.tag }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # Opens a fresh office in the app, the way Finder starts it, on an Apple and on an Intel Mac (Alper has Intel).
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, app: mac-arm64, chip: apple }
+          - { runner: macos-15-intel, app: mac, chip: intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: The tag is the version in package.json
+        run: test "$TAG" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm test
+      - run: npm run installer:mac
+      - run: git clone --quiet --branch main https://github.com/celikkalper/framecrew.git "$RUNNER_TEMP/framecrew"
+      - run: npm run smoke:mac -- "dist/${{ matrix.app }}/FrameCrew Desktop.app" "$RUNNER_TEMP/framecrew"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: FrameCrew-Desktop-mac-${{ matrix.chip }}
+          path: |
+            dist/*.dmg
+            dist/mac-smoke.png
+          retention-days: 7
+
+  # Both Macs opened the app: the files go to the page of the version.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --name FrameCrew-Desktop-mac-apple --dir files
+      - run: gh release upload "$TAG" files/*.dmg --clobber

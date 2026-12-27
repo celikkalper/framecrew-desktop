@@ -1,9 +1,10 @@
 import updater from 'electron-updater';
 import type { AppUpdate } from '../shared/appState';
-import { isOlder, latestVersion } from './officeUpdater';
+import { isOlder, latestForMac } from './officeUpdater';
 import { mac } from './platform';
 
-export const appPage = 'https://github.com/celikkalper/framecrew-desktop/releases/latest';
+/** The page to download a version from: the newest page may have no files for a Mac. */
+export const appPage = (version: string) => `https://github.com/celikkalper/framecrew-desktop/releases/tag/v${version}`;
 const every = 3 * 60 * 60_000;
 
 /**
@@ -56,7 +57,7 @@ export class AppUpdater {
   private async look() {
     const known = this.state.version;
     if (!known) this.set({ status: 'checking' });
-    const version = await latestVersion('framecrew-desktop');
+    const version = await latestForMac();
     if (!version) { if (!known) this.set({ status: 'failed' }); return; }
     if (!isOlder(this.current, version)) return this.set({ status: 'current' });
     this.set({ status: 'available', version });

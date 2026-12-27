@@ -12,7 +12,7 @@ Opens the [FrameCrew](https://github.com/celikkalper/framecrew) office in a wind
 
 ### Mac
 
-1. Download the file for your Mac from [Releases](https://github.com/celikkalper/framecrew-desktop/releases): `...-mac-arm64.dmg` for Apple chips (M1 and later), `...-mac-x64.dmg` for Intel. macOS 13 (Ventura) or newer is needed. The Apple menu → About This Mac says which one you have.
+1. Not every version has files for a Mac. Download the file for yours from the newest one that does in [Releases](https://github.com/celikkalper/framecrew-desktop/releases): `...-mac-arm64.dmg` for Apple chips (M1 and later), `...-mac-x64.dmg` for Intel. macOS 13 (Ventura) or newer is needed. The Apple menu → About This Mac says which one you have.
 2. Open it and drag **FrameCrew Desktop** to **Applications**, then open it there. The Mac blocks it the first time, because the app has no Apple certificate: go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. This is needed once per version.
 3. Go on as in step 3 above. On a Mac the app tells you about its own new versions and opens the download page; the office is updated by the app itself. The app's settings are in `~/Library/Application Support/framecrew-desktop`; delete that folder too when you remove the app.
 
@@ -56,7 +56,7 @@ To change your Claude account, write `/login` in the chat; to sign out, write `/
 
 `npm install`, then `npm start`. `npm test`, `npm run typecheck`, `npm run installer` (writes to `dist/`).
 
-A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the installer on GitHub and puts it on a **draft** release, which is then published by hand.
+A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the Windows installer on GitHub and puts it on a **draft** release, which is then published by hand. The Mac files are made on request only: **Actions → Mac → Run workflow** with the tag adds them to that release.
 
 ## Türkçe
 
@@ -70,7 +70,7 @@ A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the insta
 
 **Mac'te kurulum**
 
-1. [Releases](https://github.com/celikkalper/framecrew-desktop/releases) sayfasından Mac'ine uyan dosyayı indir: Apple çipli (M1 ve sonrası) için `...-mac-arm64.dmg`, Intel için `...-mac-x64.dmg`. macOS 13 (Ventura) ya da üstü gerekir. Hangisi olduğu Apple menüsü → Bu Mac Hakkında'da yazar.
+1. [Releases](https://github.com/celikkalper/framecrew-desktop/releases) sayfasında Mac dosyası olan en yeni sürümden (her sürümde olmaz) Mac'ine uyan dosyayı indir: Apple çipli (M1 ve sonrası) için `...-mac-arm64.dmg`, Intel için `...-mac-x64.dmg`. macOS 13 (Ventura) ya da üstü gerekir. Hangisi olduğu Apple menüsü → Bu Mac Hakkında'da yazar.
 2. Dosyayı aç, **FrameCrew Desktop**'ı **Uygulamalar**'a sürükle ve oradan aç. Uygulamanın Apple sertifikası olmadığı için Mac ilk açılışta engeller: **Sistem Ayarları → Gizlilik ve Güvenlik** sayfasında aşağı in, **Yine de Aç**'a bas. Her sürümde bir kez gerekir.
 3. Yukarıdaki 3. adımla sürdür. Mac'te uygulama kendi yeni sürümünü haber verir ve indirme sayfasını açar; ofisi yine kendisi günceller. Ayarları `~/Library/Application Support/framecrew-desktop` klasöründedir; uygulamayı kaldırınca o klasörü de sil.
 

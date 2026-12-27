@@ -341,7 +341,7 @@ function run() {
       const { response } = await tell({ type: 'question', message: text().updateQuestion, detail: [steps, office ? text().updateOfficeNote : '', download ? text().appDownloadText : appComes ? text().appReadyText : '', appComes && !download ? chatNote() : ''].filter(Boolean).join('\n\n'), buttons: [download && !office ? text().openDownload : text().update, text().cancel], defaultId: 0, cancelId: 1 });
       if (response !== 0 || busy) return;
       if (office && !await updateShownOffice(appComes ? text().appNext : '')) return;
-      if (download) return void await shell.openExternal(appPage);
+      if (download) return void await shell.openExternal(appPage(version));
       if (updater.state.status === 'ready') return void await installApp(false);
       if (updater.state.status !== 'downloading') return;
       installWhenReady = true;

@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readRules, saveRules } from '../src/main/officeRules';
-import { latestVersion } from '../src/main/officeUpdater';
+import { latestForMac, latestVersion } from '../src/main/officeUpdater';
 import { isRuleChange } from '../src/shared/rules';
 
 let server: Server | undefined;
@@ -46,4 +46,11 @@ it('knows the newest office, or nothing when GitHub does not answer', async () =
   expect(await latestVersion('framecrew', says(200, { tag_name: 'nightly' }))).toBeNull();
   expect(await latestVersion('framecrew', says(403, {}))).toBeNull();
   expect(await latestVersion('framecrew', () => Promise.reject(new Error('offline')))).toBeNull();
+});
+
+it('a Mac hears only of a version that has files for it', async () => {
+  const release = (tag_name: string, file: string, draft = false) => ({ tag_name, draft, prerelease: false, assets: [{ name: file }] });
+  const says = (body: unknown) => () => Promise.resolve(new Response(JSON.stringify(body)));
+  expect(await latestForMac(says([release('v0.9.0', 'a.dmg', true), release('v0.8.0', 'a.exe'), release('v0.7.1', 'a.dmg'), release('v0.7.0', 'a.dmg')]))).toBe('0.7.1');
+  expect(await latestForMac(says([release('v0.8.0', 'a.exe')]))).toBeNull();
 });
