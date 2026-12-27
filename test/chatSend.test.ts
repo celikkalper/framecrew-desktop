@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { clean, send, type ToolInput } from '../src/renderer/src/chatSend';
+import { clean, officeThere, send, startsWork, type ToolInput } from '../src/renderer/src/chatSend';
 
 function tool(echo: (text: string) => string, first = '') {
   let screen = first;
@@ -49,4 +49,12 @@ it('gives one digit to a question without Enter', async () => {
 it('takes keys out of a text', () => {
   expect(clean('a\u001b[201~\rb\u0003', true)).toBe('a[201~\nb');
   expect(clean('bir\r\niki', false)).toBe('bir iki');
+});
+
+it('waits for the tools of the office, but not for ever', async () => {
+  let there = false;
+  setTimeout(() => { there = true; }, 150);
+  expect(await officeThere(() => there, 2000, 0)).toBe(true);
+  expect(await officeThere(() => false, 200, 0)).toBe(false);
+  expect(['Yeni video', '/login', ' /mcp', '1', 'y'].map(startsWork)).toEqual([true, false, false, false, false]);
 });

@@ -12,8 +12,10 @@ export interface ChatToolState {
   /** The chat of the shown folder; it stays readable after its end. */
   session: number | null;
   running: boolean;
+  /** The office's own tools have arrived in this chat. A first message before that starts work the office knows nothing about. */
+  connected: boolean;
 }
-export interface ChatState { open: boolean; tool: ChatTool; font: number; tools: ChatToolState[] }
+export interface ChatState { /** The channel that is open on the office screen. */ channel: string | null; open: boolean; tool: ChatTool; font: number; tools: ChatToolState[] }
 /** Size of the letters in the chat, in pixels. */
 export const chatFont = { min: 10, normal: 13, max: 22 };
 export const isChatFont = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= chatFont.min && Number(value) <= chatFont.max;

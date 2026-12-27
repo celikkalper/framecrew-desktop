@@ -49,13 +49,26 @@ export const commandGroups: CommandGroup[] = [
 /** Always in sight; the rest is in the list. */
 export const mainCommands = [video, short, goOn];
 
+/** These are about the office, all channels, a new channel or the job that runs. */
+const general = new Set(['setup', 'goOn', 'newChannel', 'oldChannel', 'calendar', 'phone', 'settings', 'back']);
+
 /** Longest first, so that "Yeni video" does not match in front of a longer one. */
 const texts = (lang: Lang) => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].map(({ text }) => text[lang]).sort((a, b) => b.length - a.length);
 
+const word = { tr: 'kanal', en: 'channel' };
+const tag = / ?\((?:kanal|channel): [^()]*\)/;
+/** "(channel: Bread Lab)", so the agents do not have to guess. */
+const tagOf = (channel: string, lang: Lang) => ` (${word[lang]}: ${channel.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()})`;
+
+/** Another channel was opened on the screen: a command that waits in the box is now for that one. */
+export const forChannel = (draft: string, channel: string | null, lang: Lang) => (channel ? draft.replace(tag, () => tagOf(channel, lang)) : draft);
+
 /** The draft with this command in front: it takes the place of another command, and the user's own words stay. */
-export function withCommand(draft: string, { text }: Command, lang: Lang): string {
-  const written = draft.trim();
+export function withCommand(draft: string, { id, text }: Command, lang: Lang, channel: string | null = null): string {
+  const written = draft.trim().replace(tag, '').trim();
   const before = texts(lang).find((known) => written.startsWith(known) && (known.endsWith(':') || /^(\s|$)/.test(written.slice(known.length))));
   const own = written.slice(before?.length ?? 0).trim();
-  return own || text[lang].endsWith(':') ? `${text[lang]} ${own}` : text[lang];
+  const topic = text[lang].endsWith(':');
+  const command = `${text[lang].replace(/:$/, '')}${channel && !general.has(id) ? tagOf(channel, lang) : ''}${topic ? ':' : ''}`;
+  return own || topic ? `${command} ${own}` : command;
 }

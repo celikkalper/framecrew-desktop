@@ -21,6 +21,20 @@ const times = (text: string, part: string) => text.split(part).length - 1;
 /** Claude Code shows a long paste as "[Pasted text #1 +12 lines]". */
 const shown = (screen: string, text: string) => times(letters(screen), letters(text).slice(-24)) + times(letters(screen), '[Pasted');
 
+/** Whether a text can start work of the office: not a command of the tool itself, such as /login, and not a choice in one of its questions. */
+export const startsWork = (draft: string) => { const text = draft.trim(); return text.length > 1 && !text.startsWith('/'); };
+
+/** Waits until the office's tools are in the chat. Returns false when they do not come in time. */
+export async function officeThere(connected: () => boolean, patience = 20_000, settle = 1500): Promise<boolean> {
+  if (connected()) return true;
+  for (const end = Date.now() + patience; Date.now() < end;) {
+    await wait(100);
+    // The tool still reads the list of what the office offers.
+    if (connected()) { await wait(settle); return true; }
+  }
+  return false;
+}
+
 const wait = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 /**

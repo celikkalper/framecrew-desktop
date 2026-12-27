@@ -6,14 +6,16 @@ const generalTab = '-';
 
 export interface OfficeEvent { type: string; title?: string; agentId?: string; phase?: string; video?: string; approvalId?: string; approval?: { id: string; title: string } }
 interface JobInfo { id: string; channel: string | null; connected?: boolean }
-export interface Snapshot { type: 'snapshot'; jobs: (JobInfo & { events: OfficeEvent[] })[]; lobby: OfficeEvent[]; newVersion?: string | null }
+export interface Snapshot { type: 'snapshot'; jobs: (JobInfo & { events: OfficeEvent[] })[]; lobby: OfficeEvent[]; clients?: Client[]; newVersion?: string | null }
+/** A chat that has the office's tools. */
+interface Client { id: string; platform: string | null }
 export type LiveMessage =
   | Snapshot
   | { type: 'event'; jobId: string; event: OfficeEvent }
   | { type: 'job'; job: JobInfo }
   | { type: 'closed'; jobId: string }
   | { type: 'office'; newVersion?: string | null }
-  | { type: 'clients' };
+  | { type: 'clients'; clients?: Client[] };
 
 export interface WaitingApproval { id: string; jobId: string; title: string; jobTitle: string | null }
 export interface ApprovalChange { added: WaitingApproval[]; removed: string[] }
@@ -27,6 +29,8 @@ export class ApprovalWatcher {
   /** A newer version of the office, as the office itself found out. */
   newVersion: string | null = null;
 
+  clients: Client[] = [];
+
   get count() { return this.waiting.size; }
 
   /** What changed for the user. Cards that already waited when the app came are counted, not announced. */
@@ -34,6 +38,7 @@ export class ApprovalWatcher {
     const before = new Map(this.waiting);
     let announce = true;
     if (message.type === 'snapshot' || message.type === 'office') this.newVersion = message.newVersion ?? null;
+    if (message.type === 'snapshot' || message.type === 'clients') this.clients = message.clients ?? [];
     switch (message.type) {
       case 'snapshot':
         announce = this.started;

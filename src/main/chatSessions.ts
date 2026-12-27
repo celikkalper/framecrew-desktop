@@ -6,7 +6,9 @@ import { chatEnvironment, launchOf } from './chatTools';
 const kept = 1_000_000;
 const isSize = (value: unknown): value is number => Number.isInteger(value) && Number(value) > 1 && Number(value) < 1000;
 
-interface Session { id: number; folder: string; tool: ChatTool; pty: IPty; running: boolean; output: string; seen: boolean; ended: Promise<void> }
+interface Session { id: number; folder: string; tool: ChatTool; pty: IPty; running: boolean; output: string; seen: boolean; ended: Promise<void>;
+  /** Chats the office knew before this one began, and whether this one has reached it since. */
+  before: Set<string>; connected: boolean }
 
 /** The running tools, one per folder and tool. They go on while the panel or the window is hidden. */
 export class ChatSessions {
@@ -19,13 +21,13 @@ export class ChatSessions {
   of(folder: string, tool: ChatTool) { return this.sessions.find((session) => session.folder === folder && session.tool === tool) ?? null; }
   running(folder?: string) { return this.sessions.filter((session) => session.running && (!folder || session.folder === folder)); }
 
-  async start(folder: string, tool: ChatTool, file: string, how: { resume: boolean; auto: boolean }) {
+  async start(folder: string, tool: ChatTool, file: string, how: { resume: boolean; auto: boolean }, known: string[] = []) {
     const before = this.of(folder, tool);
     if (before) { await this.end([before]); this.sessions = this.sessions.filter((session) => session !== before); }
     const { program, args } = launchOf(file, how);
     const pty = spawn(program, args, { cwd: folder, env: chatEnvironment(process.env), name: 'xterm-256color', ...this.size });
     let ended = () => {};
-    const session: Session = { id: this.last += 1, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }) };
+    const session: Session = { id: this.last += 1, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }), before: new Set(known), connected: false };
     this.sessions.push(session);
     pty.onData((data) => {
       session.output = (session.output + data).slice(-kept);
@@ -33,6 +35,11 @@ export class ChatSessions {
     });
     pty.onExit(() => { session.running = false; ended(); this.listeners.onChange(); });
     this.listeners.onChange();
+  }
+
+  /** The chats the office knows now. A new one of the same tool is the one that began last. */
+  meet(folder: string, clients: { id: string; platform: string | null }[]) {
+    for (const session of this.running(folder)) session.connected ||= clients.some(({ id, platform }) => platform === session.tool && !session.before.has(id));
   }
 
   /** The page shows this chat from now on. */

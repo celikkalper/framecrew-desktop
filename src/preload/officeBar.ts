@@ -98,6 +98,16 @@ export function addOfficeBar() {
   ipcRenderer.on('office:lang', (_event, lang: Lang) => {
     [...(languageSwitch()?.querySelectorAll('button') ?? [])].find((button) => button.textContent === lang.toUpperCase())?.click();
   });
+  /** The open channel, which the commands of the chat then name. */
+  let channel: string | undefined;
+  const tellChannel = () => {
+    const next = document.documentElement?.dataset.channel ?? '';
+    if (next !== channel) ipcRenderer.send('office:channel', channel = next);
+  };
+  window.addEventListener('DOMContentLoaded', () => {
+    tellChannel();
+    new MutationObserver(tellChannel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-channel'] });
+  });
   void ipcRenderer.invoke('office:bar').then((first: OfficeBar | null) => {
     if (!first) return;
     show(first);

@@ -80,16 +80,18 @@ function run() {
   });
 
   const chats = new ChatSessions({ onOutput: (output) => { if (!quitting) view.chatPage.send('chat:output', output); }, onChange: () => refresh() });
+  /** The channel that is open on the office screen. */
+  let channel: string | null = null;
   let programs = new Map<ChatTool, string | null>();
   const lookForTools = () => { programs = new Map(chatTools.map((tool) => [tool, findTool(tool)])); };
   /** The chat belongs to the shown office, so it is not there while none is chosen or a new one is being set up. */
   const chatShown = () => settings.chatOpen && current() !== null && !['choose', 'installing', 'preparing'].includes(start.phase);
   const chatState = (): ChatState => ({
-    open: chatShown(), tool: settings.chatTool, font: settings.chatFont,
+    channel, open: chatShown(), tool: settings.chatTool, font: settings.chatFont,
     tools: chatTools.map((id) => {
       const folder = current()?.folder;
       const session = folder ? chats.of(folder, id) : null;
-      return { id, installed: !!programs.get(id), setup: folder ? setupOf(id, folder) : 'done', session: session?.id ?? null, running: session?.running ?? false };
+      return { id, installed: !!programs.get(id), setup: folder ? setupOf(id, folder) : 'done', session: session?.id ?? null, running: session?.running ?? false, connected: session?.connected ?? false };
     }),
   });
   const namesOf = (sessions: { tool: ChatTool; folder: string }[]) => sessions.map(({ tool, folder }) => [chatToolNames[tool], ...(connections.size > 1 ? [path.basename(folder)] : [])].join(' · ')).join(', ');
@@ -134,7 +136,7 @@ function run() {
     if (known) return known;
     const connection = new OfficeConnection(folder, {
       onOpen: (opened) => { if (opened === current() && !busy) void showCurrent(opened); refresh(); },
-      onApprovals: (from, change) => { notifications.update(from.folder, change, text().approvalTitle, connections.size > 1 ? from.name : undefined); refresh(); },
+      onApprovals: (from, change) => { chats.meet(from.folder, from.approvals.clients); notifications.update(from.folder, change, text().approvalTitle, connections.size > 1 ? from.name : undefined); refresh(); },
       onLost: (closed) => {
         refresh();
         if (closed !== current()) return;
@@ -266,7 +268,7 @@ function run() {
         const { code, output } = await prepareAntigravity(folder);
         if (code !== 0) { await tell({ type: 'warning', message: text().toolSetupFailed, detail: lastLines(output, 12) }); return; }
       }
-      await chats.start(folder, tool, file, { resume, auto: tool === 'claude' && settings.chatAuto });
+      await chats.start(folder, tool, file, { resume, auto: tool === 'claude' && settings.chatAuto }, connections.get(folder)?.approvals.clients.map(({ id }) => id));
       view.chatPage.focus();
     } catch (error) { await tell({ type: 'warning', message: text().chatFailed, detail: error instanceof Error ? error.message : String(error) }); }
     finally { openingChat = false; refresh(); }
@@ -579,6 +581,11 @@ function run() {
   const fromOffice = ({ sender, senderFrame }: IpcMainEvent | IpcMainInvokeEvent) => sender === view.page && senderFrame?.parent === null && view.showsOffice(senderFrame.url);
   const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, files: (at) => void openFilesMenu(at), settings: openSettings, offices: openOfficesMenu };
   ipcMain.handle('office:bar', (event) => (fromOffice(event) ? officeBar() : null));
+  ipcMain.on('office:channel', (event, name: unknown) => {
+    if (!fromOffice(event) || typeof name !== 'string') return;
+    channel = name.slice(0, 80) || null;
+    refresh();
+  });
   ipcMain.on('office:placed', (event) => { if (fromOffice(event)) view.barPlaced(); });
   ipcMain.on('office:press', (event, name: unknown, at: unknown) => {
     if (fromOffice(event) && typeof name === 'string' && Object.hasOwn(presses, name) && isPoint(at)) presses[name as BarButton](at);

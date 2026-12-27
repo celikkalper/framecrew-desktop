@@ -89,7 +89,7 @@ export function ChatScreen() {
         </header>
         {tool.session === null ? <Welcome tool={tool} lang={lang} /> : <>
           <div className="flex-1 overflow-hidden bg-[#0b222a] py-2 pl-2"><ChatTerminal key={tool.session} ref={terminal} session={tool.session} label={chatToolNames[tool.id]} font={chat.font} /></div>
-          {tool.running && <ChatBox key={tool.id} tool={tool} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.id] ?? ''} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.id]: text }))} />}
+          {tool.running && <ChatBox key={tool.session} tool={tool} channel={chat.channel} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.id] ?? ''} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.id]: text }))} />}
           {!tool.running && <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-card p-2.5"><p className="text-[13px]">{s.chatEnded}</p><Begin tool={tool} lang={lang} /></div>}
         </>}
       </main>

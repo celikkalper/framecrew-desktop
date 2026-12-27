@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { commandGroups, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
+import { commandGroups, forChannel, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
 
 const all = [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)];
 const of = (id: string) => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].find((known) => known.id === id)!;
@@ -16,6 +16,17 @@ it('takes the place of another command and keeps the own words', () => {
   expect(withCommand('deniz feneri', of('short'), 'tr')).toBe('Yeni kısa video: deniz feneri');
   expect(withCommand('New video about tea', goOn, 'en')).toBe('Continue about tea');
   expect(withCommand('Yeni videolarım nerede', of('video'), 'tr')).toBe('Yeni video Yeni videolarım nerede');
+});
+
+it('names the channel that is open on the screen', () => {
+  expect(withCommand('', of('video'), 'tr', 'Nutmeg & Nest')).toBe('Yeni video (kanal: Nutmeg & Nest)');
+  expect(withCommand('', of('short'), 'en', 'Margin')).toBe('New short (channel: Margin): ');
+  expect(withCommand('Yeni video (kanal: Margin) çay', of('short'), 'tr', 'Margin')).toBe('Yeni kısa video (kanal: Margin): çay');
+  expect(withCommand('Yeni kısa video (kanal: Margin): çay', of('video'), 'tr', 'Margin')).toBe('Yeni video (kanal: Margin) çay');
+  expect(withCommand('', goOn, 'tr', 'Margin')).toBe('Devam et');
+  expect(withCommand('', of('newChannel'), 'tr', 'Margin')).toBe('Yeni kanal kur');
+  expect(forChannel('Yeni video (kanal: Margin)', 'Tea (UK) $&', 'tr')).toBe('Yeni video (kanal: Tea UK $&)');
+  expect(forChannel('own words', 'Tea', 'tr')).toBe('own words');
 });
 
 it('has every command once, with words in both languages', () => {

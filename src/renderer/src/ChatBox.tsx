@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { chatFont, type ChatToolState } from '../../shared/chat';
-import { commandGroups, goOn, mainCommands, setupOffice, withCommand, type Command } from '../../shared/commands';
+import { commandGroups, forChannel, goOn, mainCommands, setupOffice, withCommand, type Command } from '../../shared/commands';
 import { strings, type Lang } from '../../shared/strings';
+import { officeThere, startsWork } from './chatSend';
 import type { ToolHandle } from './ChatTerminal';
 import { Button } from '@/components/ui/button';
 
@@ -37,8 +38,8 @@ function CommandList({ lang, onChoose }: { lang: Lang; onChoose(command: Command
 }
 
 /** An ordinary box to write in, under the tool's own screen. */
-export function ChatBox({ tool, lang, font, terminal, draft, onDraft }: {
-  tool: ChatToolState; lang: Lang; font: number; terminal: RefObject<ToolHandle | null>; draft: string; onDraft(text: string): void;
+export function ChatBox({ tool, channel, lang, font, terminal, draft, onDraft }: {
+  tool: ChatToolState; channel: string | null; lang: Lang; font: number; terminal: RefObject<ToolHandle | null>; draft: string; onDraft(text: string): void;
 }) {
   const s = strings[lang];
   const box = useRef<HTMLTextAreaElement>(null);
@@ -48,9 +49,13 @@ export function ChatBox({ tool, lang, font, terminal, draft, onDraft }: {
   const [open, setOpen] = useState<'help' | 'commands' | null>(null);
   const [sending, setSending] = useState(false);
   const [refused, setRefused] = useState(false);
+  /** 'waiting' for the office's tools, or they did not come and the user decides. */
+  const [office, setOffice] = useState<'waiting' | 'missing' | null>(null);
+  const connected = useRef(tool.connected);
+  connected.current = tool.connected;
 
-  const write = (text: string) => { setRefused(false); onDraft(text); };
-  const choose = (command: Command) => { if (sending) return; write(withCommand(draft, command, lang)); setOpen(null); box.current?.focus(); };
+  const write = (text: string) => { setRefused(false); setOffice(null); onDraft(text); };
+  const choose = (command: Command) => { if (sending) return; write(withCommand(draft, command, lang, channel)); setOpen(null); box.current?.focus(); };
   const press = (key: Key) => {
     // An Enter just after another, or after sending, must not answer a question that has only now appeared.
     if (key === 'enter' && (sending || Date.now() - sentAt.current < 1000)) return;
@@ -63,12 +68,20 @@ export function ChatBox({ tool, lang, font, terminal, draft, onDraft }: {
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, [open]);
+  useEffect(() => { const next = forChannel(draft, channel, lang); if (!sending && next !== draft) onDraft(next); }, [channel]); // eslint-disable-line react-hooks/exhaustive-deps
   const typed = useRef<string | null>(null);
   // After a text that was not typed here, such as a command from a button, the cursor belongs to its end.
   useEffect(() => { if (typed.current !== draft) box.current?.setSelectionRange(draft.length, draft.length); }, [draft]);
   const send = async () => {
     if (sending || !draft.trim() || !terminal.current) return;
     setSending(true); setRefused(false);
+    // Pressing Send again after the notice sends it all the same. A folder that is not set up yet has no office tools to wait for.
+    if (tool.setup === 'done' && startsWork(draft) && !connected.current && office !== 'missing') {
+      setOffice('waiting');
+      if (!await officeThere(() => connected.current)) { setOffice('missing'); setSending(false); return; }
+    }
+    setOffice(null);
+    if (!terminal.current) { setSending(false); return; }
     const taken = await terminal.current.send(draft);
     sentAt.current = Date.now();
     setSending(false);
@@ -120,6 +133,8 @@ export function ChatBox({ tool, lang, font, terminal, draft, onDraft }: {
           <Button variant="ghost" aria-expanded={open === 'help'} aria-controls={open === 'help' ? 'chat-help' : undefined} onClick={() => setOpen(open === 'help' ? null : 'help')}>{s.chatHelp}</Button>
         </div>
       </div>
+      {office === 'waiting' && <p role="status" className="mb-2 text-[13px] text-muted-foreground">{s.chatWaitsForOffice}</p>}
+      {office === 'missing' && !tool.connected && <p role="alert" className="mb-2 text-[13px] text-danger">{s.chatWithoutOffice}</p>}
       {refused && <p role="alert" className="mb-2 text-[13px] text-danger">{s.chatRefused}</p>}
       <div className="flex items-end gap-1.5">
         <textarea ref={box} autoFocus rows={2} value={draft} readOnly={sending} aria-label={s.chatWrite} placeholder={s.chatWrite}

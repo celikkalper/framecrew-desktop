@@ -26,6 +26,15 @@ describe('waiting approvals', () => {
     expect([again.added.map(({ id }) => id), again.removed]).toEqual([['2'], ['1']]);
   });
 
+  it('knows the chats that have the office tools', () => {
+    const watcher = new ApprovalWatcher();
+    watcher.apply(snapshot());
+    expect(watcher.clients).toEqual([]);
+    watcher.apply({ type: 'clients', clients: [{ id: 'c1', platform: 'antigravity' }] });
+    watcher.apply(event('a', asked('1')));
+    expect(watcher.clients.map(({ id }) => id)).toEqual(['c1']);
+  });
+
   it('forgets a card that was decided, closed, or whose job left the screen', () => {
     const watcher = new ApprovalWatcher();
     watcher.apply(snapshot([job('a', 'bread', [asked('1'), asked('2'), asked('3')])]));
