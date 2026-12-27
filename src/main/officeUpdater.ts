@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { runNpm } from './command';
+import { runCommand, runNpm } from './command';
 import { startEnvironment } from './officeProcess';
 
 /** The oldest office this app was tried with. */
@@ -42,11 +42,26 @@ export function renderingIn(folder: string): string | null {
 export const withoutChatter = (output: string) => output.split(/\r?\n/).map((line) => line.trimEnd())
   .filter((line) => line.trim() && !/^Updating files: |DeprecationWarning|node --trace-/.test(line) && !/127\.0\.0\.1|npm audit|To address |\d+ \w+ severity/.test(line) && !/^(> |npm |added |removed |changed |up to date|found \d|audited |\d+ packages |\s*run `npm)/i.test(line)).slice(-40).join('\n');
 
+const updateScript = 'scripts/update.mjs';
+
 /**
- * The office's own update: it stops when a video renders, keeps the user's changes, and on a conflict puts everything back and
- * names the files. It also reopens the office, for which the browser is kept closed as at every start.
+ * Brings the newest update script into the office before it runs: an old one stops at a conflict and could never be mended by an
+ * update. A script the user changed stays as it is, and without a connection the office's own script says so.
+ */
+export async function bringUpdateScript(folder: string): Promise<boolean> {
+  const git = (...args: string[]) => runCommand('git', args, { cwd: folder });
+  const own = await git('status', '--porcelain', '--', updateScript);
+  if (own.code !== 0 || own.output.trim()) return false;
+  if ((await git('fetch', '--quiet', 'origin')).code !== 0) return false;
+  return (await git('checkout', 'origin/main', '--', updateScript)).code === 0;
+}
+
+/**
+ * The office's own update: it stops when a video renders, keeps the user's changes, and saves those that do not fit the new
+ * version in a backup folder. It also reopens the office, for which the browser is kept closed as at every start.
  */
 export async function updateOffice(folder: string, onLine: (line: string) => void): Promise<{ ok: boolean; report: string }> {
+  await bringUpdateScript(folder);
   const { code, output } = await runNpm('npm run update', { cwd: folder, env: startEnvironment(process.env), onLine });
   const report = withoutChatter(output);
   // Before 1.27.0 the update ended by asking for a step in the chat, which the new version has done by itself.
