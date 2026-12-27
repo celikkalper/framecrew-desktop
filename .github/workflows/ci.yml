@@ -25,9 +25,15 @@ jobs:
       - run: npm ci
       - run: ${{ matrix.command }}
 
-  # Builds the Mac app and opens a fresh office in it, the way Finder starts it. The files can be downloaded from the run for a week.
+  # Builds the Mac app and opens a fresh office in it, the way Finder starts it, on an Apple and on an Intel Mac (Alper has Intel). The files can be downloaded from the run for a week.
   mac:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, app: mac-arm64, chip: apple }
+          - { runner: macos-15-intel, app: mac, chip: intel }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -39,11 +45,11 @@ jobs:
       - run: npm test
       - run: npm run installer:mac
       - run: git clone --quiet --branch main https://github.com/celikkalper/framecrew.git "$RUNNER_TEMP/framecrew"
-      - run: npm run smoke:mac -- "dist/mac-arm64/FrameCrew Desktop.app" "$RUNNER_TEMP/framecrew"
+      - run: npm run smoke:mac -- "dist/${{ matrix.app }}/FrameCrew Desktop.app" "$RUNNER_TEMP/framecrew"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: FrameCrew-Desktop-mac
+          name: FrameCrew-Desktop-mac-${{ matrix.chip }}
           path: |
             dist/*.dmg
             dist/mac-smoke.png
