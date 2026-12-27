@@ -21,7 +21,7 @@ Opens the [FrameCrew](https://github.com/celikkalper/framecrew) office in a wind
 ## Good to know
 
 - An office that is already open is joined, never started twice.
-- Closing the window leaves the app in the tray, next to the clock. Quit from the tray menu.
+- On Windows, – puts the window into the tray, next to the clock, and X closes the app after asking. On a Mac the red button only closes the window; quit with Cmd+Q.
 - On quitting, the app asks about the office only while work is running. Without running work it closes offices it opened itself, and leaves one that was open before.
 - **Chat** in the top row opens Claude Code or Antigravity next to the office, working in the office folder. The app runs the program installed on your computer; you sign in to it there with your own account, and the app never sees your password. A chat goes on while the panel is hidden, and ends when you quit the app, which asks first.
 - Write in the box under the chat and press **Send**. Buttons above it write the office's commands for you (**New video**, **New short**, **Continue**; the rest under **All commands**); nothing starts before you press Send. When the tool asks something, answer with **↑ ↓ Choose Cancel**, or with the arrow keys and Enter while the box is empty. A message is never sent as an answer to a permission question.
@@ -75,7 +75,7 @@ A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the insta
 
 **Bilmen gerekenler**
 
-- Pencereyi kapatınca uygulama saatin yanında kalır. Çıkmak için simgenin menüsünü kullan.
+- Windows'ta – tuşu pencereyi saatin yanına indirir, X tuşu sorup uygulamayı kapatır. Mac'te kırmızı düğme yalnızca pencereyi kapatır; çıkmak için Cmd+Q.
 - Çıkarken yalnızca süren iş varsa ofis için soru sorar. İş yoksa kendi açtığı ofisleri kapatır, önceden açık olana dokunmaz.
 - Üst satırdaki **Sohbet**, ofisin yanında Claude Code ya da Antigravity açar; araç ofis klasöründe çalışır. Uygulama bilgisayarında kurulu programı çalıştırır; girişi o programın içinde kendi hesabınla yaparsın, uygulama parolanı görmez. Panel gizliyken sohbet sürer. Uygulamadan çıkınca sohbet biter, çıkmadan önce sorulur.
 - Sohbetin altındaki kutuya yazıp **Gönder**'e bas. Kutunun üstündeki düğmeler ofisin komutlarını senin yerine yazar (**Yeni video**, **Yeni kısa video**, **Devam et**; gerisi **Tüm komutlar** içinde); Gönder'e basmadan hiçbir iş başlamaz. Araç bir şey sorunca **↑ ↓ Seç Vazgeç** düğmeleriyle, ya da kutu boşken ok tuşları ve Enter ile yanıtla. Mesajın hiçbir zaman izin sorusuna yanıt olarak gönderilmez.

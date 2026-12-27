@@ -38,6 +38,8 @@ export class OfficeWindow {
     limitPage(this.page, (url) => isOwnPage(url) || isAddressOf(url, this.shown?.origin ?? null));
     limitPage(this.chatPage, isOwnPage);
     this.window.on('resize', () => this.arrange());
+    // A page that changed while the window was minimized stays unpainted until it is shown anew.
+    for (const back of ['show', 'restore'] as const) this.window.on(back as 'show', () => this.paint());
     this.window.on('focus', () => this.active.webContents.focus());
     this.arrange();
     this.showMenuBar(false);
@@ -64,6 +66,14 @@ export class OfficeWindow {
     this.office.setVisible(chat < width);
     if (chat < width) this.office.setBounds({ x: 0, y: 0, width: width - chat, height });
     if (chat) this.side.setBounds({ x: width - chat, y: 0, width: chat, height });
+  }
+
+  private paint() {
+    this.office.setVisible(false);
+    this.side.setVisible(false);
+    this.side.setVisible(this.chat.open);
+    this.arrange();
+    if (this.window.isFocused()) this.active.webContents.focus();
   }
 
   setChat(open: boolean, width: number) {

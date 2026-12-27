@@ -373,8 +373,8 @@ function run() {
   };
   const leave = async () => { await prepareToLeave(); updater.installOnQuit(rendering() === null); app.quit(); };
 
-  /** Asks about the office only when work is going on. Otherwise offices this app opened are closed, and one that was open already is left alone. */
-  async function quit() {
+  /** Asks about the office only when work is going on. Otherwise offices this app opened are closed, and one that was open already is left alone. `confirm` asks in any case, but never twice. */
+  async function quit(confirm = false) {
     if (asking || quitting) return;
     asking = true;
     try {
@@ -382,7 +382,9 @@ function run() {
         view.bringForward();
         const { response } = await tell({ type: 'question', message: text().quitWithChat, detail: text().quitWithChatText(namesOf(chats.running())), buttons: [text().quitAnyway, text().cancel], defaultId: 1, cancelId: 1 });
         if (response !== 0) return;
+        confirm = false;
       }
+      const sure = async () => !confirm || (await tell({ type: 'question', message: text().closeQuestion, detail: text().closeText, buttons: [text().closeApp, text().cancel], defaultId: 0, cancelId: 1 })).response === 0;
       if (busy || start.phase === 'starting' || start.phase === 'preparing') {
         const { response } = await tell({ type: 'warning', message: text().stillBusy, buttons: [text().wait, text().quitAnyway], defaultId: 0, cancelId: 0 });
         if (response === 0) return;
@@ -391,8 +393,9 @@ function run() {
       const offices = [...connections.values()].filter((connection) => connection.office && (connection.startedHere || connection === current()));
       let work: (string | null)[];
       // If it cannot be told whether work goes on, the offices stay open.
-      try { work = (await Promise.all(offices.map(workIn))).flat(); } catch { return leave(); }
+      try { work = (await Promise.all(offices.map(workIn))).flat(); } catch { return (await sure()) ? leave() : undefined; }
       if (!work.length) {
+        if (!await sure()) return;
         await Promise.all(offices.filter(({ startedHere }) => startedHere).map(({ office }) => closeOffice(office!.ports, false)));
         return leave();
       }
@@ -583,6 +586,10 @@ function run() {
   view.window.on('close', (event) => {
     if (quitting) return;
     event.preventDefault();
+    // On a Mac a closed window leaves its app open, and the yellow button has the Dock.
+    if (mac) view.hide(); else void quit(true);
+  });
+  if (!mac) view.window.on('minimize', () => {
     view.hide();
     if (settings.trayHintShown) return;
     new Notification({ title: text().inTrayTitle, body: text().inTrayText }).show();
