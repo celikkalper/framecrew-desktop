@@ -1,11 +1,40 @@
-import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { chatFont, type ChatToolState } from '../../shared/chat';
+import { commandGroups, goOn, mainCommands, setupOffice, withCommand, type Command } from '../../shared/commands';
 import { strings, type Lang } from '../../shared/strings';
 import type { ToolHandle } from './ChatTerminal';
 import { Button } from '@/components/ui/button';
 
 /** Keys that go to the tool while the box is empty, so its questions can be answered from here. */
-const keys: Record<string, 'up' | 'down' | 'enter' | 'escape'> = { ArrowUp: 'up', ArrowDown: 'down', Enter: 'enter', Escape: 'escape' };
+type Key = Parameters<ToolHandle['press']>[0];
+const keys: Record<string, Key> = { ArrowUp: 'up', ArrowDown: 'down', Enter: 'enter', Escape: 'escape' };
+
+/** All commands of the office in groups. Choosing one only writes it into the box. */
+function CommandList({ lang, onChoose }: { lang: Lang; onChoose(command: Command): void }) {
+  const s = strings[lang];
+  return (
+    <section id="chat-commands" aria-label={s.allCommands} className="mb-2 max-h-[min(24rem,45vh)] overflow-auto rounded-md bg-cell p-2.5">
+      <p className="mb-2 text-[13px] text-muted-foreground">{s.allCommandsHint}</p>
+      <div className="grid gap-3">
+        {commandGroups.map(({ name, commands }) => (
+          <div key={name.en} role="group" aria-label={name[lang]}>
+            <h2 className="mb-1 text-[13px] font-semibold">{name[lang]}</h2>
+            <ul className="grid gap-1">
+              {commands.map((command) => (
+                <li key={command.id}>
+                  <button type="button" onClick={() => onChoose(command)} className="w-full rounded-md border bg-card px-2.5 py-1.5 text-left hover:border-strong hover:bg-selected">
+                    <span className="block text-[13px] font-semibold">{command.text[lang].replace(/:$/, '')}</span>
+                    <span className="block text-xs text-muted-foreground">{command.meaning[lang]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /** An ordinary box to write in, under the tool's own screen. */
 export function ChatBox({ tool, lang, font, terminal, draft, onDraft }: {
@@ -13,13 +42,30 @@ export function ChatBox({ tool, lang, font, terminal, draft, onDraft }: {
 }) {
   const s = strings[lang];
   const box = useRef<HTMLTextAreaElement>(null);
+  const whole = useRef<HTMLDivElement>(null);
+  /** When the last Enter went to the tool. */
   const sentAt = useRef(0);
-  const [help, setHelp] = useState(false);
+  const [open, setOpen] = useState<'help' | 'commands' | null>(null);
   const [sending, setSending] = useState(false);
   const [refused, setRefused] = useState(false);
 
   const write = (text: string) => { setRefused(false); onDraft(text); };
-  const add = (text: string) => { write(draft.trim() ? `${draft.trimEnd()} ${text}` : text); box.current?.focus(); };
+  const choose = (command: Command) => { if (sending) return; write(withCommand(draft, command, lang)); setOpen(null); box.current?.focus(); };
+  const press = (key: Key) => {
+    // An Enter just after another, or after sending, must not answer a question that has only now appeared.
+    if (key === 'enter' && (sending || Date.now() - sentAt.current < 1000)) return;
+    if (key === 'enter') sentAt.current = Date.now();
+    terminal.current?.press(key);
+  };
+  useEffect(() => {
+    if (open !== 'commands') return;
+    const close = (event: PointerEvent) => { if (!whole.current?.contains(event.target as Node)) setOpen(null); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+  const typed = useRef<string | null>(null);
+  // After a text that was not typed here, such as a command from a button, the cursor belongs to its end.
+  useEffect(() => { if (typed.current !== draft) box.current?.setSelectionRange(draft.length, draft.length); }, [draft]);
   const send = async () => {
     if (sending || !draft.trim() || !terminal.current) return;
     setSending(true); setRefused(false);
@@ -39,15 +85,14 @@ export function ChatBox({ tool, lang, font, terminal, draft, onDraft }: {
     const key = keys[event.key];
     if (!key) return;
     event.preventDefault();
-    // A second Enter just after sending must not answer a question that has only now appeared.
-    if (key === 'enter' && (event.repeat || sending || Date.now() - sentAt.current < 1000)) return;
-    terminal.current?.press(key);
+    if (key !== 'enter' || !event.repeat) press(key);
   };
   const size = (step: number) => void window.desktop.act('chatFont', font + step);
 
   return (
-    <div className="border-t bg-card p-2">
-      {help && (
+    <div ref={whole} className="border-t bg-card p-2" onKeyDownCapture={(event) => { if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(null); box.current?.focus(); } }}>
+      {open === 'commands' && <CommandList lang={lang} onChoose={choose} />}
+      {open === 'help' && (
         <section id="chat-help" aria-label={s.chatHelp} className="mb-2 max-h-56 overflow-auto rounded-md bg-cell p-2.5 text-[13px]">
           <ul className="grid gap-1.5">
             {s.chatHelpItems.map(([title, text]) => <li key={title}><b className="font-semibold">{title}</b> {text}</li>)}
@@ -55,18 +100,31 @@ export function ChatBox({ tool, lang, font, terminal, draft, onDraft }: {
         </section>
       )}
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
-        {(tool.setup === 'chat' ? [s.sayingSetup, s.sayingContinue] : [s.sayingVideo, s.sayingContinue]).map((text) => <Button key={text} onClick={() => add(text)}>{text}</Button>)}
+        {(tool.setup === 'chat' ? [setupOffice, goOn] : mainCommands).map((command) => <Button key={command.id} onClick={() => choose(command)}>{command.text[lang].replace(/:$/, '')}</Button>)}
+        <Button aria-expanded={open === 'commands'} aria-controls={open === 'commands' ? 'chat-commands' : undefined} onClick={() => setOpen(open === 'commands' ? null : 'commands')}>
+          {s.allCommands}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-3.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </Button>
+      </div>
+      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+        <div role="group" aria-label={s.answer} className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-[13px] text-muted-foreground max-[440px]:hidden" aria-hidden="true">{s.answer}</span>
+          <Button size="icon-sm" aria-label={s.answerUp} title={s.answerUp} onClick={() => press('up')}>↑</Button>
+          <Button size="icon-sm" aria-label={s.answerDown} title={s.answerDown} onClick={() => press('down')}>↓</Button>
+          <Button title={s.answerChooseHint} onClick={() => press('enter')}>{s.answerChoose}</Button>
+          <Button title={s.answerCancelHint} onClick={() => press('escape')}>{s.answerCancel}</Button>
+        </div>
         <div className="ml-auto flex gap-1">
           <Button variant="ghost" size="icon-sm" aria-label={s.smallerText} title={s.smallerText} disabled={font <= chatFont.min} onClick={() => size(-1)}>A−</Button>
           <Button variant="ghost" size="icon-sm" aria-label={s.largerText} title={s.largerText} disabled={font >= chatFont.max} onClick={() => size(1)}>A+</Button>
-          <Button variant="ghost" aria-expanded={help} aria-controls={help ? 'chat-help' : undefined} onClick={() => setHelp(!help)}>{s.chatHelp}</Button>
+          <Button variant="ghost" aria-expanded={open === 'help'} aria-controls={open === 'help' ? 'chat-help' : undefined} onClick={() => setOpen(open === 'help' ? null : 'help')}>{s.chatHelp}</Button>
         </div>
       </div>
       {refused && <p role="alert" className="mb-2 text-[13px] text-danger">{s.chatRefused}</p>}
       <div className="flex items-end gap-1.5">
         <textarea ref={box} autoFocus rows={2} value={draft} readOnly={sending} aria-label={s.chatWrite} placeholder={s.chatWrite}
           className="field-sizing-content max-h-40 min-h-13 flex-1 resize-none outline-offset-0 rounded-md border bg-background/20 px-2.5 py-1.5 placeholder:text-muted-foreground"
-          onChange={(event) => write(event.target.value)} onKeyDown={onKeyDown} />
+          onChange={(event) => { typed.current = event.target.value; write(event.target.value); }} onKeyDown={onKeyDown} />
         <Button variant="strong" disabled={sending || !draft.trim()} onClick={() => void send()}>{s.chatSend}</Button>
       </div>
     </div>

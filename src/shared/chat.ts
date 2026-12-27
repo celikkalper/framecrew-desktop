@@ -32,5 +32,7 @@ export interface ChatBridge {
   attach(session: number): void;
   input(session: number, data: string): void;
   resize(session: number, columns: number, rows: number): void;
+  /** A button outside the panel prepares this command in the box; it is not sent. */
+  onCommand(listener: (tool: ChatTool, command: string) => void): () => void;
   onOutput(listener: (output: ChatOutput) => void): () => void;
 }

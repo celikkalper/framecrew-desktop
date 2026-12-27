@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AppState, DesktopBridge } from '../shared/appState';
-import type { ChatBridge, ChatOutput } from '../shared/chat';
+import type { ChatBridge, ChatOutput, ChatTool } from '../shared/chat';
 import { addOfficeBar } from './officeBar';
 
 const bridge: DesktopBridge = {
@@ -19,6 +19,11 @@ const chat: ChatBridge = {
   attach: (session) => ipcRenderer.send('chat:attach', session),
   input: (session, data) => ipcRenderer.send('chat:input', session, data),
   resize: (session, columns, rows) => ipcRenderer.send('chat:resize', session, columns, rows),
+  onCommand: (listener) => {
+    const receive = (_event: unknown, tool: ChatTool, command: string) => listener(tool, command);
+    ipcRenderer.on('chat:command', receive);
+    return () => { ipcRenderer.off('chat:command', receive); };
+  },
   onOutput: (listener) => {
     const receive = (_event: unknown, output: ChatOutput) => listener(output);
     ipcRenderer.on('chat:output', receive);

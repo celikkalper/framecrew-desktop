@@ -8,7 +8,7 @@ import type { Lang } from '../shared/strings';
  * because the Update button here does both. The page's scripts get no access to this; they only see the elements.
  * If an office has another top row, nothing is placed and the main process shows the menu bar instead.
  */
-const order: BarButton[] = ['chat', 'settings', 'update', 'offices'];
+const order: BarButton[] = ['video', 'chat', 'files', 'settings', 'update', 'offices'];
 const menu = () => document.querySelector('header #menu');
 const themeButton = () => menu()?.querySelector('svg.lucide-moon, svg.lucide-sun')?.closest('button') ?? null;
 const languageSwitch = () => [...(menu()?.querySelectorAll<HTMLElement>('[data-slot="toggle-group"]') ?? [])].find((group) => group.textContent === 'TREN') ?? null;
@@ -33,7 +33,7 @@ export function addOfficeBar() {
     // The office colours the buttons of this row by this name.
     button.dataset.slot = 'button';
     button.append(document.createElement('span'));
-    if (name === 'offices') { button.setAttribute('aria-haspopup', 'menu'); button.append(arrow()); }
+    if (name === 'offices' || name === 'files') { button.setAttribute('aria-haspopup', 'menu'); button.append(arrow()); }
     button.addEventListener('click', (event) => {
       // Only a press by the user, not one made by a script of the page.
       if (!event.isTrusted) return;

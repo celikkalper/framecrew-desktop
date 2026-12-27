@@ -1,5 +1,6 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { chatToolNames, type ChatTool, type ChatToolState } from '../../shared/chat';
+import { commandById, withCommand } from '../../shared/commands';
 import { strings, type Lang } from '../../shared/strings';
 import { ChatBox } from './ChatBox';
 import { ChatTerminal, type ToolHandle } from './ChatTerminal';
@@ -63,8 +64,13 @@ export function ChatScreen() {
   const state = useAppState();
   const terminal = useRef<ToolHandle>(null);
   const [drafts, setDrafts] = useState<Partial<Record<ChatTool, string>>>({});
-  if (!state) return null;
-  const { lang, chat } = state;
+  const lang = state?.lang;
+  useEffect(() => (lang && window.chat.onCommand((id, name) => {
+    const command = commandById(name);
+    if (command) setDrafts((all) => ({ ...all, [id]: withCommand(all[id] ?? '', command, lang) }));
+  })) || undefined, [lang]);
+  if (!state || !lang) return null;
+  const { chat } = state;
   const s = strings[lang];
   const { act } = window.desktop;
   const tool = chat.tools.find(({ id }) => id === chat.tool)!;
@@ -73,7 +79,7 @@ export function ChatScreen() {
       <Edge label={s.resizeChat} />
       <main className="flex flex-1 flex-col">
         <h1 className="sr-only">{s.chat}</h1>
-        <header className="flex items-center gap-1.5 border-b bg-card p-2">
+        <header className="flex flex-wrap items-center gap-1.5 border-b bg-card p-2">
           {chat.tools.map(({ id, running }) => (
             <Button key={id} aria-pressed={id === tool.id} onClick={() => void act('showChat', id)}>
               {chatToolNames[id]}{running && <span className="size-2 rounded-full bg-pass" role="img" aria-label={s.chatRuns} title={s.chatRuns} />}

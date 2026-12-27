@@ -1,0 +1,34 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { commandById, commandGroups, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
+
+const all = [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)];
+const of = (id: string) => commandById(id)!;
+
+it('puts a command into the box and leaves room for a topic', () => {
+  expect(withCommand('', of('video'), 'tr')).toBe('Yeni video');
+  expect(withCommand('', of('short'), 'tr')).toBe('Yeni kısa video: ');
+  expect(withCommand('Yeni video', of('video'), 'tr')).toBe('Yeni video');
+});
+
+it('takes the place of another command and keeps the own words', () => {
+  expect(withCommand('Yeni kısa video: deniz feneri', of('script'), 'tr')).toBe('Yeni senaryo: deniz feneri');
+  expect(withCommand('deniz feneri', of('short'), 'tr')).toBe('Yeni kısa video: deniz feneri');
+  expect(withCommand('New video about tea', goOn, 'en')).toBe('Continue about tea');
+  expect(withCommand('Yeni videolarım nerede', of('video'), 'tr')).toBe('Yeni video Yeni videolarım nerede');
+});
+
+it('has every command once, with words in both languages', () => {
+  expect(new Set(all.map(({ id }) => id)).size).toBe(all.length);
+  for (const lang of ['tr', 'en'] as const) expect(new Set(all.map(({ text }) => text[lang])).size).toBe(all.length);
+  for (const { meaning } of all) expect(meaning.tr && meaning.en).toBeTruthy();
+  for (const main of mainCommands) expect(all).toContain(main);
+  expect(commandById('constructor')).toBeUndefined();
+});
+
+// The office lies next to this repository where both are developed.
+const office = new URL('../../framecrew/CLAUDE.md', import.meta.url);
+it.skipIf(!existsSync(office))('writes the commands as the office does', () => {
+  const table = readFileSync(office, 'utf8');
+  for (const { id, text } of all) if (id !== 'goOn') for (const words of [text.tr, text.en]) expect(table, words).toContain(words);
+});

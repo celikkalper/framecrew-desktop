@@ -1,0 +1,62 @@
+import type { Lang } from './strings';
+
+/** What the office understands in the chat (the "Commands" table of its CLAUDE.md), as buttons. A text that ends with a colon waits for the user's own words. */
+export interface Command { id: string; text: Record<Lang, string>; meaning: Record<Lang, string> }
+export interface CommandGroup { name: Record<Lang, string>; commands: Command[] }
+
+const command = (id: string, tr: string, en: string, trMeaning: string, enMeaning: string): Command => ({ id, text: { tr, en }, meaning: { tr: trMeaning, en: enMeaning } });
+
+export const setupOffice = command('setup', 'Ofisi kur', 'Set up office', 'Ajanları ve ayarları hazırlar', 'Prepares the agents and the settings');
+export const goOn = command('goOn', 'Devam et', 'Continue', 'Kaldığı yerden sürdürür', 'Goes on where it stopped');
+const video = command('video', 'Yeni video', 'New video', 'Fikirden yükleme paketine kadar', 'From the idea to the upload package');
+const short = command('short', 'Yeni kısa video:', 'New short:', 'Shorts, Reels ya da TikTok için dikey video; konusunu yaz', 'A vertical video for Shorts, Reels or TikTok; write its topic');
+
+export const commandGroups: CommandGroup[] = [
+  { name: { tr: 'Video', en: 'Video' }, commands: [
+    video, short,
+    command('script', 'Yeni senaryo:', 'New script:', 'Yalnızca araştırma ve senaryo; konusunu yaz', 'Research and script only; write its topic'),
+    command('shorts', 'Videodan kısalar', 'Shorts from video', 'Bitmiş uzun videodan 2-5 kısa video', '2-5 Shorts from a finished long video'),
+    command('study', 'Videoyu incele:', 'Study video:', 'Beğendiğin bir videonun ritmini ölçer; linkini ya da dosyasını yaz', 'Measures the rhythm of a video you like; add its link or file'),
+    command('results', 'Video sonucu', 'Video results', 'Studio verisinden ve yorumlardan dersler', 'Lessons from Studio data and comments'),
+  ] },
+  { name: { tr: 'Kanal', en: 'Channel' }, commands: [
+    command('newChannel', 'Yeni kanal kur', 'New channel', 'Niş, isim, marka ve ilk video planı', 'Niche, name, brand and the first video plan'),
+    command('oldChannel', 'Mevcut kanalı bağla', 'Connect existing channel', 'Var olan kanalını inceler, dosyalarını çıkarır', 'Reviews a channel you have and writes its files'),
+    command('analysis', 'Kanal analizi', 'Channel analysis', 'Pazar ve rakip araştırması', 'Research of the market and the competitors'),
+    command('palette', 'Palet:', 'Palette:', 'Kanalın renkleri; Color Hunt linki ya da renk kodları yaz', "The channel's colours; add a Color Hunt link or colour codes"),
+    command('document', 'Hazır doküman ekle', 'Add existing document', 'Elindeki planı kanal dosyalarına böler', 'Splits a plan you have into the channel files'),
+  ] },
+  { name: { tr: 'Plan', en: 'Plan' }, commands: [
+    command('plan', 'Kanal planı', 'Channel plan', 'Boş yayın günlerine fikir yerleştirir', 'Puts ideas on the free publish days'),
+    command('calendar', 'Takvimi doldur', 'Fill the calendar', 'Plandaki tarihleri takvime alır', 'Brings the dates of the plan into the calendar'),
+  ] },
+  { name: { tr: 'Instagram', en: 'Instagram' }, commands: [
+    command('instagram', "Instagram'ı kur", 'Set up Instagram', 'Profil, konular, görünüm ve ilk fikirler', 'Profile, themes, look and the first ideas'),
+    command('post', 'Yeni gönderi:', 'New post:', 'Kaydırmalı gönderi, tek görsel ya da hikâye; konusunu yaz', 'A carousel, single picture or story; write its topic'),
+    command('fromVideo', 'Videodan Instagram', 'Instagram from video', 'Bitmiş videodan gönderi ve hikâyeler', 'Posts and stories from a finished video'),
+  ] },
+  { name: { tr: 'Bağlantılar', en: 'Connections' }, commands: [
+    command('youtube', "YouTube'u bağla", 'Connect YouTube', 'Otomatik yükleme ve kendi kanal verin için', 'For automatic upload and your own channel data'),
+    command('instagramAccount', "Instagram'ı bağla", 'Connect Instagram', 'Onayladığın gönderiyi ofis paylaşır', 'The office posts what you approved'),
+    command('phone', 'Telefon bildirimlerini aç', 'Turn on phone notifications', 'Yayın saati ve bekleyen onay telefonuna gelir', 'Publish times and waiting approvals on your phone'),
+  ] },
+  { name: { tr: 'Ofis', en: 'Office' }, commands: [
+    command('settings', 'Ofis ayarları', 'Office settings', 'Seslendirme, görsel, klip ve müzik araçları', 'The tools for voice, pictures, clips and music'),
+    command('back', 'Geri al', 'Go back', 'İşi önceki bir aşamaya döndürür', 'Takes the job back to an earlier stage'),
+  ] },
+];
+
+/** Always in sight; the rest is in the list. */
+export const mainCommands = [video, short, goOn];
+export const commandById = (id: unknown): Command | undefined => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].find((known) => known.id === id);
+
+/** Longest first, so that "Yeni video" does not match in front of a longer one. */
+const texts = (lang: Lang) => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].map(({ text }) => text[lang]).sort((a, b) => b.length - a.length);
+
+/** The draft with this command in front: it takes the place of another command, and the user's own words stay. */
+export function withCommand(draft: string, { text }: Command, lang: Lang): string {
+  const written = draft.trim();
+  const before = texts(lang).find((known) => written.startsWith(known) && (known.endsWith(':') || /^(\s|$)/.test(written.slice(known.length))));
+  const own = written.slice(before?.length ?? 0).trim();
+  return own || text[lang].endsWith(':') ? `${text[lang]} ${own}` : text[lang];
+}

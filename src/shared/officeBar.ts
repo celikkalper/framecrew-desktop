@@ -1,5 +1,5 @@
 /** The app's own buttons in the top row of the office. */
-export type BarButton = 'chat' | 'settings' | 'update' | 'offices';
+export type BarButton = 'video' | 'chat' | 'files' | 'settings' | 'update' | 'offices';
 export interface OfficeBar {
   labels: Record<BarButton, string>;
   /** This app's version, to stand before the office's own, and the word for an office that shows only a number. */
