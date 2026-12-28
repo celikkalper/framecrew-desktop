@@ -8,8 +8,10 @@ export const isChatTool = (value: unknown): value is ChatTool => chatTools.inclu
 export interface ChatInfo {
   id: number;
   number: number;
-  /** The channel of its job in the office, or the one its last command named. */
+  /** The channel of its job in the office, the one its last command named, or the one that was open when it began. */
   channel: string | null;
+  /** Begun with the button on a channel's card: its commands name that channel, whatever is open on the screen. */
+  own: boolean;
   running: boolean;
   /** Nothing moves on its screen: the tool has finished, asks something or waits for a timer of its own. */
   quiet: boolean;

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { channelIn, commandGroups, forChannel, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
+import { channelIn, commandGroups, forCard, forChannel, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
 
 const all = [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)];
 const of = (id: string) => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].find((known) => known.id === id)!;
@@ -42,4 +42,12 @@ const office = new URL('../../framecrew/CLAUDE.md', import.meta.url);
 it.skipIf(!existsSync(office))('writes the commands as the office does', () => {
   const table = readFileSync(office, 'utf8');
   for (const { id, text } of all) if (id !== 'goOn') for (const words of [text.tr, text.en]) expect(table, words).toContain(words);
+});
+
+it('begins a chat of a channel card with the name of the channel', () => {
+  const draft = forCard('Nutmeg & Nest', 'tr');
+  expect(draft).toBe('(kanal: Nutmeg & Nest) ');
+  expect(channelIn(`${draft}fikir bul`)).toBe('Nutmeg & Nest');
+  expect(forChannel(draft, 'Margin', 'en')).toBe('(channel: Margin) ');
+  expect(withCommand(draft, mainCommands[0]!, 'tr', 'Nutmeg & Nest')).toContain('Yeni video (kanal: Nutmeg & Nest)');
 });

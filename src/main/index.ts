@@ -88,7 +88,7 @@ function run() {
   const lookForTools = () => { programs = new Map(chatTools.map((tool) => [tool, findTool(tool)])); };
   /** The chat belongs to the shown office, so it is not there while none is chosen or a new one is being set up. */
   const chatShown = () => settings.chatOpen && current() !== null && !['choose', 'installing', 'preparing'].includes(start.phase);
-  const infoOf = ({ id, number, channel: named, running, quiet, asks }: ChatInfo): ChatInfo => ({ id, number, channel: named, running, quiet, asks });
+  const infoOf = ({ id, number, channel: named, own, running, quiet, asks }: ChatInfo): ChatInfo => ({ id, number, channel: named, own, running, quiet, asks });
   const chatState = (): ChatState => ({
     channel, open: chatShown(), tool: settings.chatTool, font: settings.chatFont,
     tools: chatTools.map((id) => {
@@ -255,7 +255,7 @@ function run() {
   }
 
   let openingChat = false;
-  async function startChat(tool: ChatTool, resume: boolean) {
+  async function startChat(tool: ChatTool, resume: boolean, card: string | null = null) {
     const folder = current()?.folder;
     if (busy || openingChat || !folder) return;
     openingChat = true;
@@ -265,6 +265,7 @@ function run() {
       if (!file) return refresh();
       const running = chats.all(folder, tool).filter((chat) => chat.running);
       // The last chat may be one that still runs, and two programs must not write into the same one.
+      if (card && running.length >= mostChats) { await tell({ type: 'info', message: text().chatsFull(mostChats) }); return; }
       if (running.length >= mostChats || (resume && running.length)) return;
       if (setupOf(tool, folder) === 'command') {
         const { response } = await tell({ type: 'question', message: text().toolSetupTitle, detail: `${text().toolSetupText}\n\n${folder}`, buttons: [text().toolSetupYes, text().cancel], defaultId: 0, cancelId: 1 });
@@ -272,10 +273,22 @@ function run() {
         const { code, output } = await prepareAntigravity(folder);
         if (code !== 0) { await tell({ type: 'warning', message: text().toolSetupFailed, detail: lastLines(output, 12) }); return; }
       }
-      chats.start(folder, tool, file, { resume, auto: tool === 'claude' && settings.chatAuto }, connections.get(folder)?.approvals.clients.map(({ id }) => id));
+      chats.start(folder, tool, file, { resume, auto: tool === 'claude' && settings.chatAuto }, connections.get(folder)?.approvals.clients.map(({ id }) => id), card ?? channel, card !== null);
       view.chatPage.focus();
     } catch (error) { await tell({ type: 'warning', message: text().chatFailed, detail: error instanceof Error ? error.message : String(error) }); }
     finally { openingChat = false; refresh(); }
+  }
+
+  /** The button on a channel's card: the chat of that channel, or a new one. */
+  async function chatFor(name: string) {
+    const folder = current()?.folder;
+    if (!folder) return;
+    if (!settings.chatOpen) save({ chatOpen: true });
+    const open = chats.all(folder, settings.chatTool).find((chat) => chat.running && chat.channel === name);
+    if (!open) { await startChat(settings.chatTool, false, name); return; }
+    chats.show(open.id);
+    refresh();
+    view.chatPage.focus();
   }
 
   async function endChat(id: unknown) {
@@ -603,8 +616,11 @@ function run() {
   ipcMain.on('office:channel', (event, name: unknown) => {
     if (!fromOffice(event) || typeof name !== 'string') return;
     channel = name.slice(0, 80) || null;
+    const folder = current()?.folder;
+    if (folder && channel) chats.follow(folder, channel);
     refresh();
   });
+  ipcMain.on('office:chat', (event, name: unknown) => { if (fromOffice(event) && typeof name === 'string' && name) void chatFor(name.slice(0, 80)); });
   ipcMain.on('office:placed', (event) => { if (fromOffice(event)) view.barPlaced(); });
   ipcMain.on('office:press', (event, name: unknown, at: unknown) => {
     if (fromOffice(event) && typeof name === 'string' && Object.hasOwn(presses, name) && isPoint(at)) presses[name as BarButton](at);

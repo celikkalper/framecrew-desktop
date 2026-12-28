@@ -16,6 +16,8 @@ export const asksIn = (text: string) => {
   const title = [...text.matchAll(/\x1b\]0;([^\x07\x1b]*)(?:\x07|\x1b\\)/g)].at(-1)?.[1];
   return title === undefined ? null : /^⚑ \d+ needs? you\b/.test(title);
 };
+/** Whether the user wrote something here: keys such as the arrows and the terminal's own answers are none. */
+export const isText = (data: string) => /[^\x00-\x20\x7f]/.test(data.replace(/\x1b(?:[\]P_^X][^\x07\x1b]*(?:\x07|\x1b\\)|\[[0-9;:<=>?]*[ -/]*[@-~]|O?.)/g, ''));
 /** A title may arrive in two pieces. */
 const longestTitle = 500;
 
@@ -25,7 +27,11 @@ interface Session extends ChatInfo { folder: string; tool: ChatTool; pty: IPty; 
   /** The office's tools in this chat give this name back to the office. */
   token: string;
   /** The job its channel was last taken from. */
-  work: string; timer?: NodeJS.Timeout }
+  work: string;
+  /** Nothing was sent yet, so the chat goes by the channel that is open on the office screen. */
+  fresh: boolean;
+  /** Text waits in its input line. */
+  written: boolean; timer?: NodeJS.Timeout }
 
 const key = (folder: string, tool: ChatTool) => `${tool} ${folder}`;
 
@@ -46,7 +52,7 @@ export class ChatSessions {
   running(folder?: string) { return this.sessions.filter((session) => session.running && (!folder || session.folder === folder)); }
 
   /** Opens one more chat. It takes the place of the shown one only when that has ended. */
-  start(folder: string, tool: ChatTool, file: string, how: { resume: boolean; auto: boolean }, known: string[] = []) {
+  start(folder: string, tool: ChatTool, file: string, how: { resume: boolean; auto: boolean }, known: string[] = [], channel: string | null = null, own = false) {
     const { program, args } = launchOf(file, how);
     const token = randomUUID();
     const pty = spawn(program, args, { cwd: folder, env: { ...chatEnvironment(process.env), FRAMECREW_CHAT: token }, name: 'xterm-256color', ...this.size });
@@ -56,7 +62,7 @@ export class ChatSessions {
     const taken = this.all(folder, tool).map(({ number }) => number);
     let number = 1;
     while (taken.includes(number)) number += 1;
-    const session: Session = { id: this.last += 1, number, channel: null, quiet: false, asks: false, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }), before: new Set(known), client: null, token, work: '' };
+    const session: Session = { id: this.last += 1, number, channel, own, quiet: false, asks: false, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }), before: new Set(known), client: null, token, work: '', fresh: !own, written: false };
     this.sessions.push(session);
     this.shown.set(key(folder, tool), session.id);
     this.moved(session);
@@ -93,10 +99,16 @@ export class ChatSessions {
     this.sessions = this.sessions.filter((one) => one !== session);
   }
 
+  /** Another channel was opened on the office screen: a shown chat without a first message is for that one. */
+  follow(folder: string, channel: string) {
+    for (const session of this.running(folder)) if (session.fresh && this.of(folder, session.tool) === session) session.channel = channel;
+  }
+
   setChannel(id: unknown, channel: unknown) {
     const session = this.find(id);
     if (!session || typeof channel !== 'string' || !channel) return;
     session.channel = channel.slice(0, 80);
+    session.fresh = false;
     this.listeners.onChange();
   }
 
@@ -109,11 +121,12 @@ export class ChatSessions {
       const own = clients.findLast(({ chat }) => chat === session.token);
       if (own) session.client = own.id;
       else session.client ??= clients.find(({ id, platform, chat }) => !chat && platform === session.tool && !session.before.has(id) && !this.sessions.some(({ client }) => client === id))?.id ?? null;
-      // Only a name that is certain: a wrong channel on a chat is worse than none.
+      // The job knows best, whatever was open on the screen.
       const work = own && works.findLast(({ client }) => client === own.id);
       if (!work || session.work === `${work.job} ${work.channel}`) continue;
       session.work = `${work.job} ${work.channel}`;
       session.channel = work.channel.slice(0, 80);
+      session.fresh = false;
     }
   }
 
@@ -126,7 +139,12 @@ export class ChatSessions {
   }
 
   input(id: unknown, data: unknown) {
-    if (typeof data === 'string') this.sessions.find((one) => one.id === id && one.running)?.pty.write(data);
+    const session = this.sessions.find((one) => one.id === id && one.running);
+    if (!session || typeof data !== 'string') return;
+    session.written ||= isText(data);
+    // From its first message on, a chat keeps its channel whatever is opened on the screen.
+    if (session.written && data.includes('\r')) { session.written = false; if (session.channel) session.fresh = false; }
+    session.pty.write(data);
   }
 
   resize(id: unknown, cols: unknown, rows: unknown) {

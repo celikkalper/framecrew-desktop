@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { asksIn, ChatSessions } from '../src/main/chatSessions';
+import { asksIn, ChatSessions, isText } from '../src/main/chatSessions';
 import { chatEnvironment, findTool, launchOf, setupOf } from '../src/main/chatTools';
 
 vi.mock('electron', () => ({ BaseWindow: class {}, WebContentsView: class {} }));
@@ -124,3 +124,34 @@ it('says that a chat needs the user only while the tool says so', () => {
   expect(asksIn('\x1b]0;⚑ 1 nee')).toBeNull();
   expect(asksIn(title('Antigravity CLI · what the user needs you to do'))).toBe(false);
 });
+
+it('tells written text from keys and the answers of the terminal', () => {
+  expect(['a', 'ş', '\x1b[200~selam\x1b[201~', '\x1b[Ax'].map(isText)).toEqual([true, true, true, true]);
+  expect(['\r', ' ', '\x1b', '\x1b[A', '\x1bOB', '\x1b[?1;2c', '\x1b[12;40R', '\x1b]11;rgb:1010/2020/3030\x1b\\', '\x1bP>|xterm.js\x1b\\'].map(isText)).toEqual(Array(9).fill(false));
+});
+
+it.runIf(process.platform === 'win32')('names a chat after the open channel until its first message', async () => {
+  const file = write('agy.cmd', '@echo off\r\n:again\r\nset /p rest=\r\ngoto again\r\n');
+  const sessions = new ChatSessions({ onOutput: () => {}, onChange: () => {} });
+  const start = (channel: string | null, own = false) => { sessions.start(dir, 'antigravity', file, { resume: false, auto: false }, [], channel, own); return sessions.of(dir, 'antigravity')!; };
+  const one = start('Margin'), two = start(null);
+  expect([one.channel, two.channel]).toEqual(['Margin', null]);
+  // Enter alone answers a question of the tool; it is no message.
+  sessions.input(one.id, '\r');
+  sessions.follow(dir, 'Tallow');
+  sessions.show(one.id);
+  sessions.follow(dir, 'Hadalscope'); sessions.follow('elsewhere', 'Other');
+  expect([one.channel, two.channel]).toEqual(['Hadalscope', 'Tallow']);
+  sessions.input(one.id, 'selam'); sessions.input(one.id, '\r');
+  sessions.follow(dir, 'Nutmeg & Nest');
+  expect([one.channel, two.channel]).toEqual(['Hadalscope', 'Tallow']);
+  // One begun on a channel's card is for that channel.
+  const card = start('Ground Why', true);
+  sessions.follow(dir, 'Tallow');
+  expect([card.channel, card.own, one.own]).toEqual(['Ground Why', true, false]);
+  // A job for another channel corrects it.
+  sessions.meet(dir, [{ id: 'a', platform: 'antigravity', chat: one.token }], [{ job: 'j1', client: 'a', channel: 'Margin' }]);
+  sessions.follow(dir, 'Tallow');
+  expect(one.channel).toBe('Margin');
+  await sessions.end();
+}, 20_000);

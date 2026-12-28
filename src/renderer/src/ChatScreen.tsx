@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { forCard } from '../../shared/commands';
 import { chatToolNames, mostChats, type ChatInfo, type ChatToolState } from '../../shared/chat';
 import { strings, type Lang } from '../../shared/strings';
 import { ChatBox } from './ChatBox';
@@ -97,6 +98,8 @@ export function ChatScreen() {
   const s = strings[lang];
   const { act } = window.desktop;
   const tool = chat.tools.find(({ id }) => id === chat.tool)!;
+  const shown = tool.chats.find(({ id }) => id === tool.session);
+  const own = shown?.own ? shown.channel : null;
   const full = tool.chats.filter(({ running }) => running).length >= mostChats;
   return (
     <div className="flex h-screen">
@@ -119,7 +122,7 @@ export function ChatScreen() {
         {(tool.chats.length > 1 || tool.chats.some(({ channel }) => channel)) && <ChatTabs tool={tool} lang={lang} />}
         {tool.session === null ? <Welcome tool={tool} lang={lang} /> : <>
           <div className="flex-1 overflow-hidden bg-[#0b222a] py-2 pl-2"><ChatTerminal key={tool.session} ref={terminal} session={tool.session} label={chatToolNames[tool.id]} font={chat.font} /></div>
-          {tool.running && <ChatBox key={tool.session} tool={tool} channel={chat.channel} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.session] ?? ''} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.session!]: text }))} />}
+          {tool.running && <ChatBox key={tool.session} tool={tool} channel={own ?? chat.channel} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.session] ?? (own ? forCard(own, lang) : '')} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.session!]: text }))} />}
           {!tool.running && <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-card p-2.5"><p className="text-[13px]">{s.chatEnded}</p><Begin tool={tool} lang={lang} /></div>}
         </>}
       </main>

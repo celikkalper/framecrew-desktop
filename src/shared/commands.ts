@@ -60,11 +60,14 @@ const tag = / ?\((?:kanal|channel): [^()]*\)/;
 /** "(channel: Bread Lab)", so the agents do not have to guess. */
 const tagOf = (channel: string, lang: Lang) => ` (${word[lang]}: ${channel.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()})`;
 
+/** What waits in the box of a chat begun on a channel's card. */
+export const forCard = (channel: string, lang: Lang) => `${tagOf(channel, lang).trim()} `;
+
 /** The channel that a text names this way. */
 export const channelIn = (text: string) => /\((?:kanal|channel): ([^()]+)\)/.exec(text)?.[1]?.trim() ?? null;
 
 /** Another channel was opened on the screen: a command that waits in the box is now for that one. */
-export const forChannel = (draft: string, channel: string | null, lang: Lang) => (channel ? draft.replace(tag, () => tagOf(channel, lang)) : draft);
+export const forChannel = (draft: string, channel: string | null, lang: Lang) => (channel ? draft.replace(tag, (old) => (old.startsWith(' ') ? tagOf(channel, lang) : tagOf(channel, lang).trim())) : draft);
 
 /** The draft with this command in front: it takes the place of another command, and the user's own words stay. */
 export function withCommand(draft: string, { id, text }: Command, lang: Lang, channel: string | null = null): string {
