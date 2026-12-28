@@ -13,6 +13,7 @@ const bridge: DesktopBridge = {
   act: (action, value) => ipcRenderer.invoke('app:act', action, value),
   getRules: () => ipcRenderer.invoke('rules:get'),
   saveRules: (change) => ipcRenderer.invoke('rules:save', change),
+  rulesUnsaved: (on) => ipcRenderer.send('rules:unsaved', on),
   getAutoApprove: () => ipcRenderer.invoke('autoApprove:get'),
   saveAutoApprove: (office, on) => ipcRenderer.invoke('autoApprove:save', office, on),
   getVault: () => ipcRenderer.invoke('vault:get'),

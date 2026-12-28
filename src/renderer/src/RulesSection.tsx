@@ -22,6 +22,9 @@ export function RulesSection({ lang, office }: { lang: Lang; office: string }) {
     return () => { left = true; window.removeEventListener('focus', look); };
   }, [office]);
   useEffect(() => { setDrafts({}); setNote(null); }, [folder]);
+  // While the office is closed its own rules are not known: everything typed counts.
+  const unsaved = Object.entries(drafts).some(([id, typed]) => !answer?.ok || typed !== answer.book.items.find((one) => one.id === id)?.own);
+  useEffect(() => { window.desktop.rulesUnsaved(unsaved); }, [unsaved]);
 
   if (!answer) return null;
   if (!answer.ok) return <p className="rounded-xl border bg-card p-4 text-[13px]">{answer.problem === 'old' ? s.rulesOld : s.rulesClosed}</p>;

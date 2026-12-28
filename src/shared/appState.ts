@@ -61,6 +61,8 @@ export interface DesktopBridge {
   /** The rules of the shown office. */
   getRules(): Promise<RulesAnswer>;
   saveRules(change: RuleChange): Promise<'saved' | 'failed' | 'cancelled'>;
+  /** Tells whether rules were typed and not saved yet: then the settings stay open after an update. */
+  rulesUnsaved(on: boolean): void;
   /** Whether idea and script pass by themselves in the shown office. */
   getAutoApprove(): Promise<AutoApproveAnswer>;
   saveAutoApprove(office: string, on: boolean): Promise<boolean>;

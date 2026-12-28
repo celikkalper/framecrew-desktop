@@ -16,7 +16,7 @@ import { OfficeConnection } from './officeConnection';
 import { ongoingWork } from './officeEvents';
 import { downloadProgress, packageProgress, progressAt } from './installProgress';
 import { downloadOffice, hasPackages, placeFor } from './officeInstaller';
-import { closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, samePath, saveLanguage, startOffice } from './officeProcess';
+import { closeForUpdate, closeOffice, isOfficeFolder, logFile, readLanguage, readSnapshot, samePath, saveLanguage, startOffice } from './officeProcess';
 import type { AutoApproveAnswer } from '../shared/approvals';
 import { readAutoApprove, saveAutoApprove } from './officeApprovals';
 import { officeFiles } from './officeFiles';
@@ -49,6 +49,8 @@ function run() {
   let asking = false;
   let lost: NodeJS.Timeout | undefined;
   let settingsWindow: BrowserWindow | null = null;
+  /** Rules were typed on the settings page and not saved yet. */
+  let unsavedRules = false;
   const connections = new Map<string, OfficeConnection>();
 
   const lang = () => settings.lang ?? systemLang;
@@ -304,10 +306,14 @@ function run() {
     connection.address = view.addressIn(folder) ?? connection.address;
     bringForward(view.window);
     await showStart({ phase: 'updating' });
+    // Said yes to that already: the update must not ask to finish the chats first.
+    if (work.length && connection.office) await closeForUpdate(connection.office.ports);
     const { ok, report } = await updateOffice(folder, progress);
     busy = false;
     connection.look();
     await showFolder(folder, true);
+    // The office shows its new version now; the settings would only stand in front of it.
+    if (ok && !unsavedRules) settingsWindow?.destroy();
     await tell({ type: ok ? 'info' : 'warning', message: ok ? text().updateDone : text().updateStopped, detail: [report, ok ? next : ''].filter(Boolean).join('\n\n') });
     return ok;
   }
@@ -373,7 +379,7 @@ function run() {
     window.on('page-title-updated', (event) => event.preventDefault());
     // Not 'ready-to-show': it does not come while the main window holds two pages.
     window.webContents.once('dom-ready', () => window.show());
-    window.on('closed', () => { settingsWindow = null; });
+    window.on('closed', () => { settingsWindow = null; unsavedRules = false; });
     void loadPage(window.webContents, `${ownPage}#settings`);
   }
 
@@ -539,6 +545,8 @@ function run() {
     const connection = current();
     return connection?.office && connection.folder === change.folder && await saveRules(change, connection.office.ports) ? 'saved' : 'failed';
   });
+
+  ipcMain.on('rules:unsaved', (event, on: unknown) => { if (isOwnPage(event.senderFrame?.url)) unsavedRules = on === true; });
 
   const noVault: VaultAnswer = { ok: false, problem: 'closed' };
   /** The shown office, if it is open and still the one the settings page means. */

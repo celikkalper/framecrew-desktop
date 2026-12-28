@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { closeOffice, findOffice, isOfficeFolder, readPorts, startEnvironment, startOffice } from '../src/main/officeProcess';
+import { closeForUpdate, closeOffice, findOffice, isOfficeFolder, readPorts, startEnvironment, startOffice } from '../src/main/officeProcess';
 
 let folder: string;
 const servers: Server[] = [];
@@ -55,6 +55,17 @@ describe('open office', () => {
     const server = await listen((url) => ({ status: url === '/shutdown?force=1' ? 200 : 409 }));
     expect(await closeOffice({ server, web: 1 }, false)).toBe('busy');
     expect(await closeOffice({ server, web: 1 }, true)).toBe('closed');
+  });
+  it('is gone before an update the user wants although chats work in it', async () => {
+    const asked: string[] = [];
+    const server = await listen((url) => {
+      asked.push(url);
+      if (url === '/shutdown?force=1') setTimeout(() => { for (const one of servers) { one.close(); one.closeAllConnections(); } }, 100);
+      return { status: url === '/shutdown' ? 409 : 200 };
+    });
+    await closeForUpdate({ server, web: 1 }, 0);
+    expect(asked[0]).toBe('/shutdown?force=1');
+    await expect(fetch(`http://127.0.0.1:${server}/health`)).rejects.toThrow();
   });
 });
 

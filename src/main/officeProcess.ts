@@ -97,3 +97,14 @@ export async function closeOffice({ server }: Ports, force: boolean): Promise<'c
     return ok ? 'closed' : status === 409 ? 'busy' : 'failed';
   } catch { return 'failed'; }
 }
+
+/**
+ * Closes the office although chats work in it, and waits until it is gone. The office's own update refuses to do that
+ * when there are several, also after the user said to update anyway.
+ */
+export async function closeForUpdate(ports: Ports, settle = 2000): Promise<void> {
+  if (await closeOffice(ports, true) !== 'closed') return;
+  const answers = () => ask(`http://127.0.0.1:${ports.server}/health`).then(() => true, () => false);
+  for (let attempt = 0; attempt < 20 && await answers(); attempt += 1) await sleep(250);
+  await sleep(settle); // the screen's process lets go of its files a moment later
+}
