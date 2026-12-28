@@ -86,7 +86,7 @@ function run() {
   const lookForTools = () => { programs = new Map(chatTools.map((tool) => [tool, findTool(tool)])); };
   /** The chat belongs to the shown office, so it is not there while none is chosen or a new one is being set up. */
   const chatShown = () => settings.chatOpen && current() !== null && !['choose', 'installing', 'preparing'].includes(start.phase);
-  const infoOf = ({ id, number, channel: named, running, quiet }: ChatInfo): ChatInfo => ({ id, number, channel: named, running, quiet });
+  const infoOf = ({ id, number, channel: named, running, quiet, asks }: ChatInfo): ChatInfo => ({ id, number, channel: named, running, quiet, asks });
   const chatState = (): ChatState => ({
     channel, open: chatShown(), tool: settings.chatTool, font: settings.chatFont,
     tools: chatTools.map((id) => {

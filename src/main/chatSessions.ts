@@ -9,6 +9,14 @@ const isSize = (value: unknown): value is number => Number.isInteger(value) && N
 /** A tool at work moves its clock or its text at least every second. */
 const still = 4000;
 
+/** Antigravity writes "⚑ 1 needs you" into the window's title while a question is open. Null: no title in this text. */
+export const asksIn = (text: string) => {
+  const title = [...text.matchAll(/\x1b\]0;([^\x07\x1b]*)(?:\x07|\x1b\\)/g)].at(-1)?.[1];
+  return title === undefined ? null : /^⚑ \d+ needs? you\b/.test(title);
+};
+/** A title may arrive in two pieces. */
+const longestTitle = 500;
+
 interface Session extends ChatInfo { folder: string; tool: ChatTool; pty: IPty; output: string; seen: boolean; ended: Promise<void>;
   /** Chats the office knew before this one began, and whether this one has reached it since. */
   before: Set<string>; client: string | null; timer?: NodeJS.Timeout }
@@ -41,12 +49,14 @@ export class ChatSessions {
     const taken = this.all(folder, tool).map(({ number }) => number);
     let number = 1;
     while (taken.includes(number)) number += 1;
-    const session: Session = { id: this.last += 1, number, channel: null, quiet: false, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }), before: new Set(known), client: null };
+    const session: Session = { id: this.last += 1, number, channel: null, quiet: false, asks: false, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }), before: new Set(known), client: null };
     this.sessions.push(session);
     this.shown.set(key(folder, tool), session.id);
     this.moved(session);
     pty.onData((data) => {
       session.output = (session.output + data).slice(-kept);
+      const asks = asksIn(session.output.slice(-(data.length + longestTitle)));
+      if (asks !== null && asks !== session.asks) { session.asks = asks; this.listeners.onChange(); }
       this.moved(session);
       this.listeners.onOutput({ session: session.id, data });
     });

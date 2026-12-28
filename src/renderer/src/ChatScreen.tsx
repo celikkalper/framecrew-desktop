@@ -69,12 +69,12 @@ function ChatTabs({ tool: { chats, session }, lang }: { tool: ChatToolState; lan
       {chats.map((chat) => {
         const shown = chat.id === session;
         const name = nameOf(chat);
-        const state = !chat.running ? s.chatOver : chat.quiet ? s.chatYourTurn : s.chatRuns;
+        const state = !chat.running ? s.chatOver : chat.asks ? s.chatYourTurn : chat.quiet ? s.chatIdle : s.chatRuns;
         return (
           <div key={chat.id} className="flex min-w-0 items-center gap-0.5">
             <Button aria-pressed={shown} title={`${name}: ${state}`} className="min-w-0" onClick={() => void act('openChat', chat.id)}>
               <span className="max-w-40 truncate">{name}</span>
-              {chat.running && <span className={chat.quiet ? 'size-2 shrink-0 rounded-full bg-[#d97706]' : 'size-2 shrink-0 rounded-full bg-pass'} aria-hidden="true" />}
+              {chat.running && <span className={`size-2 shrink-0 rounded-full ${chat.asks ? 'bg-[#d97706]' : chat.quiet ? 'bg-muted-foreground' : 'bg-pass'}`} aria-hidden="true" />}
               {shown ? <span className="sr-only">{state}</span> : <span className="text-xs font-normal">{state}</span>}
             </Button>
             <Button variant="ghost" size="icon-sm" aria-label={s.endThisChat(name)} title={s.endThisChat(name)} onClick={() => void act('endChat', chat.id)}>

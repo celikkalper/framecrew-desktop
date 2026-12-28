@@ -11,8 +11,10 @@ export interface ChatInfo {
   /** The channel its last command named. */
   channel: string | null;
   running: boolean;
-  /** Nothing moves on its screen: the tool has finished or asks something. */
+  /** Nothing moves on its screen: the tool has finished, asks something or waits for a timer of its own. */
   quiet: boolean;
+  /** The tool itself says that it waits for an answer of the user. */
+  asks: boolean;
 }
 /** Chats of one tool in one folder that may be open at once; each is a program of its own. */
 export const mostChats = 5;

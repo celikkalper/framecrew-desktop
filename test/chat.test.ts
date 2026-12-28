@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ChatSessions } from '../src/main/chatSessions';
+import { asksIn, ChatSessions } from '../src/main/chatSessions';
 import { chatEnvironment, findTool, launchOf, setupOf } from '../src/main/chatTools';
 
 vi.mock('electron', () => ({ BaseWindow: class {}, WebContentsView: class {} }));
@@ -92,3 +92,12 @@ it.runIf(process.platform === 'win32')('runs several chats of one tool, each wit
   expect(sessions.all(dir, 'antigravity')).toHaveLength(2);
   await sessions.end();
 }, 30_000);
+
+it('says that a chat needs the user only while the tool says so', () => {
+  const title = (text: string) => `\x1b]0;${text}\x07`;
+  expect(asksIn('1m timer running')).toBeNull();
+  expect(asksIn(title('⚑ 1 needs you · Antigravity CLI · Move a file'))).toBe(true);
+  expect(asksIn(title('⚑ 1 needs you · Antigravity CLI') + 'text' + title('Antigravity CLI · Move a file'))).toBe(false);
+  expect(asksIn('\x1b]0;⚑ 1 nee')).toBeNull();
+  expect(asksIn(title('Antigravity CLI · what the user needs you to do'))).toBe(false);
+});
