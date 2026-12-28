@@ -5,10 +5,12 @@ const lobbyId = 'lobby';
 const generalTab = '-';
 
 export interface OfficeEvent { type: string; title?: string; agentId?: string; phase?: string; video?: string; approvalId?: string; approval?: { id: string; title: string } }
-interface JobInfo { id: string; channel: string | null; connected?: boolean }
+interface JobInfo { id: string; channel: string | null; connected?: boolean; /** From office 1.36.5 on. */ clientId?: string | null; channelName?: string | null }
 export interface Snapshot { type: 'snapshot'; jobs: (JobInfo & { events: OfficeEvent[] })[]; lobby: OfficeEvent[]; clients?: Client[]; newVersion?: string | null }
 /** A chat that has the office's tools. */
-interface Client { id: string; platform: string | null }
+export interface Client { id: string; platform: string | null; /** The chat of this app it runs in, from office 1.36.5 on. */ chat?: string }
+/** What a chat works on. */
+export interface Work { job: string; client: string; channel: string }
 export type LiveMessage =
   | Snapshot
   | { type: 'event'; jobId: string; event: OfficeEvent }
@@ -20,9 +22,11 @@ export type LiveMessage =
 export interface WaitingApproval { id: string; jobId: string; title: string; jobTitle: string | null }
 export interface ApprovalChange { added: WaitingApproval[]; removed: string[] }
 
+const workOf = ({ id, clientId, channel, channelName }: JobInfo): Work | null => (clientId && channel ? { job: id, client: clientId, channel: channelName || channel } : null);
+
 /** Follows the live messages of the office and knows which approvals wait. */
 export class ApprovalWatcher {
-  private jobs = new Map<string, { channel: string | null; title: string | null }>();
+  private jobs = new Map<string, { channel: string | null; title: string | null; work: Work | null }>();
   private waiting = new Map<string, WaitingApproval>();
   private started = false;
 
@@ -30,6 +34,9 @@ export class ApprovalWatcher {
   newVersion: string | null = null;
 
   clients: Client[] = [];
+
+  /** Which chat works on which channel, the newest job last. */
+  get works() { return [...this.jobs.values()].flatMap(({ work }) => work ?? []); }
 
   get count() { return this.waiting.size; }
 
@@ -47,12 +54,12 @@ export class ApprovalWatcher {
         this.waiting.clear();
         for (const event of message.lobby) this.follow(lobbyId, event);
         for (const job of message.jobs) {
-          this.jobs.set(job.id, { channel: job.channel, title: null });
+          this.jobs.set(job.id, { channel: job.channel, title: null, work: workOf(job) });
           for (const event of job.events) this.follow(job.id, event);
         }
         break;
       case 'event': this.follow(message.jobId, message.event); break;
-      case 'job': this.jobs.set(message.job.id, { channel: message.job.channel, title: this.jobs.get(message.job.id)?.title ?? null }); break;
+      case 'job': this.jobs.set(message.job.id, { channel: message.job.channel, title: this.jobs.get(message.job.id)?.title ?? null, work: workOf(message.job) }); break;
       case 'closed':
         this.jobs.delete(message.jobId);
         this.drop(message.jobId);

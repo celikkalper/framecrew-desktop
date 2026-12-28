@@ -59,7 +59,7 @@ function Welcome({ tool, lang }: { tool: ChatToolState; lang: Lang }) {
   );
 }
 
-/** One tab per chat, once a tool has more than one. */
+/** One tab per chat, once a tool has more than one or it is known for which channel the only one works. */
 function ChatTabs({ tool: { chats, session }, lang }: { tool: ChatToolState; lang: Lang }) {
   const s = strings[lang];
   const { act } = window.desktop;
@@ -116,7 +116,7 @@ export function ChatScreen() {
             </Button>
           </div>
         </header>
-        {tool.chats.length > 1 && <ChatTabs tool={tool} lang={lang} />}
+        {(tool.chats.length > 1 || tool.chats.some(({ channel }) => channel)) && <ChatTabs tool={tool} lang={lang} />}
         {tool.session === null ? <Welcome tool={tool} lang={lang} /> : <>
           <div className="flex-1 overflow-hidden bg-[#0b222a] py-2 pl-2"><ChatTerminal key={tool.session} ref={terminal} session={tool.session} label={chatToolNames[tool.id]} font={chat.font} /></div>
           {tool.running && <ChatBox key={tool.session} tool={tool} channel={chat.channel} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.session] ?? ''} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.session!]: text }))} />}

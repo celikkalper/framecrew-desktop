@@ -139,7 +139,7 @@ function run() {
     if (known) return known;
     const connection = new OfficeConnection(folder, {
       onOpen: (opened) => { if (opened === current() && !busy) void showCurrent(opened); refresh(); },
-      onApprovals: (from, change) => { chats.meet(from.folder, from.approvals.clients); notifications.update(from.folder, change, text().approvalTitle, connections.size > 1 ? from.name : undefined); refresh(); },
+      onApprovals: (from, change) => { chats.meet(from.folder, from.approvals.clients, from.approvals.works); notifications.update(from.folder, change, text().approvalTitle, connections.size > 1 ? from.name : undefined); refresh(); },
       onLost: (closed) => {
         refresh();
         if (closed !== current()) return;

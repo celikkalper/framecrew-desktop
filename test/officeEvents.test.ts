@@ -26,6 +26,17 @@ describe('waiting approvals', () => {
     expect([again.added.map(({ id }) => id), again.removed]).toEqual([['2'], ['1']]);
   });
 
+  it('knows which chat works on which channel, the newest job last', () => {
+    const watcher = new ApprovalWatcher();
+    watcher.apply(snapshot([{ ...job('a', 'margin', [started('A')]), clientId: 'c1', channelName: 'Margin' }, job('old', 'bread', [])]));
+    watcher.apply({ type: 'job', job: { id: 'b', channel: null, clientId: 'c1' } });
+    expect(watcher.works).toEqual([{ job: 'a', client: 'c1', channel: 'Margin' }]);
+    watcher.apply({ type: 'job', job: { id: 'b', channel: 'nutmeg-and-nest', clientId: 'c1' } });
+    expect(watcher.works.at(-1)).toEqual({ job: 'b', client: 'c1', channel: 'nutmeg-and-nest' });
+    watcher.apply({ type: 'closed', jobId: 'b' });
+    expect(watcher.works.map(({ job: id }) => id)).toEqual(['a']);
+  });
+
   it('knows the chats that have the office tools', () => {
     const watcher = new ApprovalWatcher();
     watcher.apply(snapshot());

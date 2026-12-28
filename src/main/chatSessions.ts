@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { spawn, type IPty } from 'node-pty';
 import type { ChatInfo, ChatOutput, ChatTool } from '../shared/chat';
 import { chatEnvironment, launchOf } from './chatTools';
+import type { Client, Work } from './officeEvents';
 
 /** Enough to draw the chat again after its page was reloaded. */
 const kept = 1_000_000;
@@ -19,7 +21,11 @@ const longestTitle = 500;
 
 interface Session extends ChatInfo { folder: string; tool: ChatTool; pty: IPty; output: string; seen: boolean; ended: Promise<void>;
   /** Chats the office knew before this one began, and whether this one has reached it since. */
-  before: Set<string>; client: string | null; timer?: NodeJS.Timeout }
+  before: Set<string>; client: string | null;
+  /** The office's tools in this chat give this name back to the office. */
+  token: string;
+  /** The job its channel was last taken from. */
+  work: string; timer?: NodeJS.Timeout }
 
 const key = (folder: string, tool: ChatTool) => `${tool} ${folder}`;
 
@@ -42,14 +48,15 @@ export class ChatSessions {
   /** Opens one more chat. It takes the place of the shown one only when that has ended. */
   start(folder: string, tool: ChatTool, file: string, how: { resume: boolean; auto: boolean }, known: string[] = []) {
     const { program, args } = launchOf(file, how);
-    const pty = spawn(program, args, { cwd: folder, env: chatEnvironment(process.env), name: 'xterm-256color', ...this.size });
+    const token = randomUUID();
+    const pty = spawn(program, args, { cwd: folder, env: { ...chatEnvironment(process.env), FRAMECREW_CHAT: token }, name: 'xterm-256color', ...this.size });
     let ended = () => {};
     const old = this.of(folder, tool);
     if (old && !old.running) this.sessions = this.sessions.filter((session) => session !== old);
     const taken = this.all(folder, tool).map(({ number }) => number);
     let number = 1;
     while (taken.includes(number)) number += 1;
-    const session: Session = { id: this.last += 1, number, channel: null, quiet: false, asks: false, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }), before: new Set(known), client: null };
+    const session: Session = { id: this.last += 1, number, channel: null, quiet: false, asks: false, folder, tool, pty, running: true, output: '', seen: false, ended: new Promise((resolve) => { ended = resolve; }), before: new Set(known), client: null, token, work: '' };
     this.sessions.push(session);
     this.shown.set(key(folder, tool), session.id);
     this.moved(session);
@@ -93,9 +100,21 @@ export class ChatSessions {
     this.listeners.onChange();
   }
 
-  /** The chats the office knows now. Each new one of a tool belongs to one chat here, the oldest that has none yet. */
-  meet(folder: string, clients: { id: string; platform: string | null }[]) {
-    for (const session of this.running(folder)) session.client ??= clients.find(({ id, platform }) => platform === session.tool && !session.before.has(id) && !this.sessions.some(({ client }) => client === id))?.id ?? null;
+  /**
+   * The chats the office knows now, and what they work on. An office before 1.36.5 does not say which chat is which:
+   * there each new one of a tool belongs to the oldest chat here that has none yet.
+   */
+  meet(folder: string, clients: Client[], works: Work[] = []) {
+    for (const session of this.running(folder)) {
+      const own = clients.findLast(({ chat }) => chat === session.token);
+      if (own) session.client = own.id;
+      else session.client ??= clients.find(({ id, platform, chat }) => !chat && platform === session.tool && !session.before.has(id) && !this.sessions.some(({ client }) => client === id))?.id ?? null;
+      // Only a name that is certain: a wrong channel on a chat is worse than none.
+      const work = own && works.findLast(({ client }) => client === own.id);
+      if (!work || session.work === `${work.job} ${work.channel}`) continue;
+      session.work = `${work.job} ${work.channel}`;
+      session.channel = work.channel.slice(0, 80);
+    }
   }
 
   /** The page shows this chat from now on. */

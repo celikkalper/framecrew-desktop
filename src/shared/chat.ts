@@ -8,7 +8,7 @@ export const isChatTool = (value: unknown): value is ChatTool => chatTools.inclu
 export interface ChatInfo {
   id: number;
   number: number;
-  /** The channel its last command named. */
+  /** The channel of its job in the office, or the one its last command named. */
   channel: string | null;
   running: boolean;
   /** Nothing moves on its screen: the tool has finished, asks something or waits for a timer of its own. */

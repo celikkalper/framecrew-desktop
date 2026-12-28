@@ -93,6 +93,29 @@ it.runIf(process.platform === 'win32')('runs several chats of one tool, each wit
   await sessions.end();
 }, 30_000);
 
+it.runIf(process.platform === 'win32')('names a chat after the channel of its own job, whatever order the chats reach the office in', async () => {
+  const file = write('agy.cmd', '@echo off\r\necho token %FRAMECREW_CHAT%\r\nset /p rest=\r\n');
+  const sessions = new ChatSessions({ onOutput: () => {}, onChange: () => {} });
+  const start = () => { sessions.start(dir, 'antigravity', file, { resume: false, auto: false }); return sessions.of(dir, 'antigravity')!; };
+  const one = start(), two = start();
+  await vi.waitFor(() => expect(two.output).toContain(two.token), 8000);
+  const client = (id: string, chat?: string) => ({ id, platform: 'antigravity', ...(chat && { chat }) });
+  // The second chat is the first to write; a chat of another window belongs to none.
+  sessions.meet(dir, [client('x', 'elsewhere'), client('b', two.token)], [{ job: 'j1', client: 'b', channel: 'Nutmeg & Nest' }, { job: 'j0', client: 'x', channel: 'Other' }]);
+  expect([one.client, one.channel, two.client, two.channel]).toEqual([null, null, 'b', 'Nutmeg & Nest']);
+  const both = [client('b', two.token), client('a', one.token)];
+  const works = [{ job: 'j1', client: 'b', channel: 'Nutmeg & Nest' }, { job: 'j2', client: 'a', channel: 'Margin' }];
+  sessions.meet(dir, both, works);
+  expect([one.channel, two.channel]).toEqual(['Margin', 'Nutmeg & Nest']);
+  // A command that names another channel counts until the next job.
+  sessions.setChannel(one.id, 'Tallow');
+  sessions.meet(dir, both, works);
+  expect(one.channel).toBe('Tallow');
+  sessions.meet(dir, both, [...works, { job: 'j3', client: 'a', channel: 'Margin' }]);
+  expect(one.channel).toBe('Margin');
+  await sessions.end();
+}, 20_000);
+
 it('says that a chat needs the user only while the tool says so', () => {
   const title = (text: string) => `\x1b]0;${text}\x07`;
   expect(asksIn('1m timer running')).toBeNull();
