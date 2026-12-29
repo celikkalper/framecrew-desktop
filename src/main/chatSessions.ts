@@ -58,6 +58,8 @@ export class ChatSessions {
     const token = randomUUID();
     // The terminal layer of Windows itself keeps our answer from Claude Code, see programStatus.ts; the newer one that node-pty brings passes it on.
     const pty = spawn(program, args, { cwd: folder, env: { ...chatEnvironment(process.env), FRAMECREW_CHAT: token }, name: 'xterm-256color', useConptyDll: tool === 'claude', ...this.size });
+    // On Windows what is still on its way to a tool that ends fails, and node-pty listens to nobody there: it would be an uncaught error of the app.
+    (pty as unknown as { _agent?: { inSocket?: NodeJS.EventEmitter } })._agent?.inSocket?.on('error', () => {});
     let ended = () => {};
     const old = this.of(folder, tool);
     if (old && !old.running) this.sessions = this.sessions.filter((session) => session !== old);

@@ -69,6 +69,18 @@ it.runIf(process.platform === 'win32')('takes a new size while a tool is ending'
   await vi.waitFor(() => { sessions.resize(id, 90, 30); expect(sessions.running()).toHaveLength(0); }, { timeout: 8000, interval: 20 });
 }, 20_000);
 
+it.runIf(process.platform === 'win32')('ends chats while something is still being typed into them', async () => {
+  // Without a listener the failed write is an uncaught error, which fails the run.
+  const file = write('agy.cmd', '@echo off\r\necho ready\r\n:again\r\nset /p rest=\r\ngoto again\r\n');
+  const sessions = new ChatSessions({ onOutput: () => {}, onChange: () => {} });
+  for (let n = 0; n < 4; n += 1) sessions.start(dir, 'antigravity', file, { resume: false, auto: false });
+  const all = sessions.all(dir, 'antigravity') as unknown as { id: number; output: string }[];
+  await vi.waitFor(() => expect(all.every(({ output }) => output.includes('ready'))).toBe(true), 8000);
+  for (const { id } of all) for (let n = 0; n < 5; n += 1) sessions.input(id, 'x\r');
+  await sessions.end();
+  expect(sessions.running()).toHaveLength(0);
+}, 20_000);
+
 it.runIf(process.platform === 'win32')('runs several chats of one tool, each with its own office connection', async () => {
   const file = write('agy.cmd', '@echo off\r\nset /p rest=\r\n');
   const sessions = new ChatSessions({ onOutput: () => {}, onChange: () => {} }, 300);
