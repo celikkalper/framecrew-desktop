@@ -3,7 +3,7 @@
  * node test/macUpdateSmoke.mjs <FrameCrew Desktop.app of an older version> <older version>; runs on GitHub, which has a Mac.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -11,9 +11,17 @@ const built = path.resolve(process.argv[2]);
 const old = process.argv[3];
 const place = '/Applications/FrameCrew Desktop.app';
 const env = { HOME: homedir(), USER: process.env.USER, TMPDIR: tmpdir(), SHELL: '/bin/zsh', PATH: '/usr/bin:/bin:/usr/sbin:/sbin' };
+/** Written at once, and once more as a note on the run: the end of the log can be missing. */
+const done = [];
+const log = (line) => writeSync(1, `${line}\n`);
+let way = '';
+const ok = (what) => { done.push(`${way}: ${what}`); log(`${what}: OK`); };
+// Only the last line of this file makes the trial a success.
+process.exitCode = 1;
+process.on('exit', (code) => log(`::notice title=Mac update, code ${code}::${done.join('%0A')}`));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const until = async (what, seconds, look) => {
-  for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(500)) { const found = await look(); if (found) { console.log(`${what}: OK`); return found; } }
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(500)) { const found = await look(); if (found) { ok(what); return found; } }
   throw new Error(`Not reached: ${what}`);
 };
 const versionAt = () => { try { return execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', `${place}/Contents/Info.plist`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
@@ -30,8 +38,8 @@ async function evaluate(address, expression) {
 }
 const targets = async (port) => { try { return await (await fetch(`http://127.0.0.1:${port}/json`)).json(); } catch { return []; } };
 
-for (const way of ['button', 'quit']) {
-  console.log(`--- ${way}`);
+for (way of ['button', 'quit']) {
+  log(`--- ${way}`);
   rmSync(place, { recursive: true, force: true });
   execFileSync('ditto', [built, place]);
   if (versionAt() !== old) throw new Error(`The old app is ${versionAt()}`);
@@ -53,11 +61,11 @@ for (const way of ['button', 'quit']) {
   let again = false;
   const update = await until('the new version is downloaded and checked', 300, async () => {
     const state = await evaluate(page, 'window.desktop.getState().then(({ appUpdate }) => appUpdate)');
-    if (JSON.stringify(state) !== told && state.status !== 'downloading') console.log(told = JSON.stringify(state));
+    if (JSON.stringify(state) !== told && state.status !== 'downloading') log(told = JSON.stringify(state));
     if (state.status === 'failed' && !state.version && !again) {
       again = true;
       const { status, headers } = await fetch('https://api.github.com/repos/celikkalper/framecrew-desktop/releases?per_page=1');
-      console.log(`GitHub without a name: ${status}, ${headers.get('x-ratelimit-remaining')} questions left`);
+      log(`GitHub without a name: ${status}, ${headers.get('x-ratelimit-remaining')} questions left`);
       await evaluate(page, "window.desktop.act('update')");
       return false;
     }
@@ -69,16 +77,17 @@ for (const way of ['button', 'quit']) {
   else void evaluate(main, `(${electron}.app.quit(), true)`).catch(() => {});
   await until('the old app has ended', 60, () => app.exitCode !== null || app.signalCode !== null);
   await until(`version ${update.version} is in its place`, 60, () => versionAt() === update.version);
-  await until('nothing is left of the old one', 30, () => { const left = readdirSync(path.join(data, 'update')); return !left.length || (console.log(`still there: ${left}`), false); });
+  await until('nothing is left of the old one', 30, () => { const left = readdirSync(path.join(data, 'update')); return !left.length || (log(`still there: ${left}`), false); });
   execFileSync('codesign', ['--verify', '--deep', '--strict', place], { stdio: 'inherit' });
-  console.log(`marks of the file: ${execFileSync('xattr', [place], { encoding: 'utf8' }).trim().replaceAll('\n', ', ') || 'none'}`);
+  log(`marks of the file: ${execFileSync('xattr', [place], { encoding: 'utf8' }).trim().replaceAll('\n', ', ') || 'none'}`);
   if (way === 'button') {
     const [pid] = await until('the new app has opened by itself', 60, () => { const pids = running(); return pids.length ? pids : null; });
     await wait(10_000);
     if (!running().includes(pid)) throw new Error('The new app did not stay open');
-    try { execFileSync('screencapture', ['-x', 'dist/mac-update.png']); } catch (error) { console.log(`no picture: ${error.message}`); }
+    ok(`and stays open as ${versionAt()}`);
+    try { execFileSync('screencapture', ['-x', 'dist/mac-update.png']); } catch (error) { log(`no picture: ${error.message}`); }
     process.kill(pid);
     await until('it ends', 30, () => !running().length);
-  } else { await wait(5000); if (running().length) throw new Error('The app opened again after it was quit'); console.log('stays closed: OK'); }
+  } else { await wait(5000); if (running().length) throw new Error('The app opened again after it was quit'); ok('stays closed'); }
 }
 process.exit(0);
