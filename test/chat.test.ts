@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { asksIn, ChatSessions, isText } from '../src/main/chatSessions';
+import { ProgramStatus } from '../src/main/programStatus';
 import { chatEnvironment, findTool, launchOf, setupOf } from '../src/main/chatTools';
 
 vi.mock('electron', () => ({ BaseWindow: class {}, WebContentsView: class {} }));
@@ -123,6 +124,20 @@ it('says that a chat needs the user only while the tool says so', () => {
   expect(asksIn(title('⚑ 1 needs you · Antigravity CLI') + 'text' + title('Antigravity CLI · Move a file'))).toBe(false);
   expect(asksIn('\x1b]0;⚑ 1 nee')).toBeNull();
   expect(asksIn(title('Antigravity CLI · what the user needs you to do'))).toBe(false);
+});
+
+it('reads what Claude Code reports about itself', () => {
+  const status = new ProgramStatus();
+  const after = (...data: string[]) => { for (const part of data) status.read(part); return status.blocked; };
+  expect(status.read('text\x1b]7501;?\x07')).toEqual({ asked: true });
+  expect(status.read('more')).toEqual({ asked: false });
+  expect(after('\x1b]7501;state=working\x07')).toBe(false);
+  expect(after('a\x1b', ']7501;state=blo', 'cked:kind=permission\x1b', '\\b')).toBe(true);
+  expect(after('text without a report', '\x1b]7501;state=unknown\x07', '\x1b]7501;state=idle:id=a b\x07')).toBe(true);
+  // One of its helpers waits while the chat itself goes on.
+  expect(after('\x1b]7501;state=blocked:id=team/one\x07\x1b]7501;state=working\x07')).toBe(true);
+  expect(after('\x1b]7501;state=clear:id=team\x07')).toBe(false);
+  expect(after('\x1b]7501;state=blocked\x07', '\x1b]7501;state=clear\x07')).toBe(false);
 });
 
 it('tells written text from keys and the answers of the terminal', () => {

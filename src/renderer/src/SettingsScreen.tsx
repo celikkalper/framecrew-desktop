@@ -4,6 +4,7 @@ import { strings } from '../../shared/strings';
 import { AutoSection } from './AutoSection';
 import { Badge } from './Badge';
 import { Check } from './Check';
+import { LookSection } from './LookSection';
 import { RulesSection } from './RulesSection';
 import { VaultSection } from './VaultSection';
 import { useAppState } from './useAppState';
@@ -91,6 +92,7 @@ export function SettingsScreen() {
           <Row title={s.theme}>
             {([['auto', s.themeAuto], ['day', s.themeDay], ['night', s.themeNight]] as const).map(([id, name]) => <Button key={id} aria-pressed={theme === id} onClick={() => void act('setTheme', id)}>{name}</Button>)}
           </Row>
+          <LookSection lang={lang} look={state.look} time={state.time} />
         </div>
       </Section>
       <Section title={s.startup}>

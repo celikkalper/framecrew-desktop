@@ -1,4 +1,4 @@
-import '@fontsource-variable/onest';
+import './fontFiles';
 import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { ChatScreen } from './ChatScreen';

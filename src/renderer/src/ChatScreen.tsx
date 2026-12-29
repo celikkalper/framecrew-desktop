@@ -1,6 +1,7 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { forCard } from '../../shared/commands';
 import { chatToolNames, mostChats, type ChatInfo, type ChatToolState } from '../../shared/chat';
+import { terminalOf } from '../../shared/looks';
 import { strings, type Lang } from '../../shared/strings';
 import { ChatBox } from './ChatBox';
 import { ChatTerminal, type ToolHandle } from './ChatTerminal';
@@ -60,6 +61,11 @@ function Welcome({ tool, lang }: { tool: ChatToolState; lang: Lang }) {
   );
 }
 
+/** The frame blinks while a chat waits for the user, as on the office's channel cards. */
+const waitingClass = 'data-waiting:animate-waiting data-waiting:border-primary data-waiting:ring-2 data-waiting:ring-primary';
+const waits = ({ running, asks }: ChatInfo) => running && asks;
+const hasTabs = ({ chats }: ChatToolState) => chats.length > 1 || chats.some(({ channel }) => channel);
+
 /** One tab per chat, once a tool has more than one or it is known for which channel the only one works. */
 function ChatTabs({ tool: { chats, session }, lang }: { tool: ChatToolState; lang: Lang }) {
   const s = strings[lang];
@@ -73,7 +79,7 @@ function ChatTabs({ tool: { chats, session }, lang }: { tool: ChatToolState; lan
         const state = !chat.running ? s.chatOver : chat.asks ? s.chatYourTurn : chat.quiet ? s.chatIdle : s.chatRuns;
         return (
           <div key={chat.id} className="flex min-w-0 items-center gap-0.5">
-            <Button aria-pressed={shown} title={`${name}: ${state}`} className="min-w-0" onClick={() => void act('openChat', chat.id)}>
+            <Button aria-pressed={shown} data-waiting={waits(chat) || undefined} title={`${name}: ${state}`} className={`min-w-0 ${waitingClass}`} onClick={() => void act('openChat', chat.id)}>
               <span className="max-w-40 truncate">{name}</span>
               {chat.running && <span className={`size-2 shrink-0 rounded-full ${chat.asks ? 'bg-[#d97706]' : chat.quiet ? 'bg-muted-foreground' : 'bg-pass'}`} aria-hidden="true" />}
               {shown ? <span className="sr-only">{state}</span> : <span className="text-xs font-normal">{state}</span>}
@@ -107,11 +113,13 @@ export function ChatScreen() {
       <main className="flex flex-1 flex-col">
         <h1 className="sr-only">{s.chat}</h1>
         <header className="flex flex-wrap items-center gap-1.5 border-b bg-card p-2">
-          {chat.tools.map(({ id, chats }) => (
-            <Button key={id} aria-pressed={id === tool.id} onClick={() => void act('showChat', id)}>
+          {chat.tools.map(({ id, chats }) => {
+            // Only while the tab of the waiting chat is not on the screen itself.
+            const waiting = chats.some(waits) && (id !== tool.id || !hasTabs(tool));
+            return <Button key={id} aria-pressed={id === tool.id} data-waiting={waiting || undefined} title={waiting ? `${chatToolNames[id]}: ${s.chatYourTurn}` : undefined} className={waitingClass} onClick={() => void act('showChat', id)}>
               {chatToolNames[id]}{chats.some(({ running }) => running) && <span className="size-2 rounded-full bg-pass" role="img" aria-label={s.chatRuns} title={s.chatRuns} />}
-            </Button>
-          ))}
+            </Button>;
+          })}
           <div className="ml-auto flex shrink-0 gap-1">
             {tool.running && <Button variant="ghost" disabled={full} title={full ? s.chatsFull(mostChats) : s.newChatHint} onClick={() => void act('newChat', tool.id)}>{s.newChat}</Button>}
             <Button variant="ghost" size="icon-sm" aria-label={s.closeChat} title={s.closeChat} onClick={() => void act('closeChat')}>
@@ -119,9 +127,9 @@ export function ChatScreen() {
             </Button>
           </div>
         </header>
-        {(tool.chats.length > 1 || tool.chats.some(({ channel }) => channel)) && <ChatTabs tool={tool} lang={lang} />}
+        {hasTabs(tool) && <ChatTabs tool={tool} lang={lang} />}
         {tool.session === null ? <Welcome tool={tool} lang={lang} /> : <>
-          <div className="flex-1 overflow-hidden bg-[#0b222a] py-2 pl-2"><ChatTerminal key={tool.session} ref={terminal} session={tool.session} label={chatToolNames[tool.id]} font={chat.font} /></div>
+          <div className="flex-1 overflow-hidden bg-(--terminal) py-2 pl-2" style={{ '--terminal': terminalOf(state.look.palette).background } as CSSProperties}><ChatTerminal palette={state.look.palette} key={tool.session} ref={terminal} session={tool.session} label={chatToolNames[tool.id]} font={chat.font} /></div>
           {tool.running && <ChatBox key={tool.session} tool={tool} channel={own ?? chat.channel} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.session] ?? (own ? forCard(own, lang) : '')} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.session!]: text }))} />}
           {!tool.running && <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-card p-2.5"><p className="text-[13px]">{s.chatEnded}</p><Begin tool={tool} lang={lang} /></div>}
         </>}

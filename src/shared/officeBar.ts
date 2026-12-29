@@ -7,6 +7,8 @@ export interface OfficeBar {
   updatesLabel: string;
   chatOpen: boolean;
   time: TimeOfDay;
+  /** Palette and font, as the office has them on <html data-look> (from office 1.41 on). */
+  look: string;
 }
 
 export type TimeOfDay = 'day' | 'night';

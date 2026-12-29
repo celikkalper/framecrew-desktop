@@ -4,10 +4,20 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { terminalOf } from '../../shared/looks';
 import { send } from './chatSend';
 
 /** Dark by day too: the tools choose their colours for a dark terminal unless they are told otherwise. */
-const colours = { background: '#0b222a', foreground: '#f1f7f5', cursor: '#f1f7f5', cursorAccent: '#0b222a', selectionBackground: '#346270' };
+const coloursFor = (palette: string) => { const { background, foreground, selection } = terminalOf(palette); return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: selection }; };
+const plainFonts = '"Cascadia Mono", Consolas, Menlo, monospace';
+/** A theme's fixed-width font, once its files are there: the terminal measures its letters only when it is set. */
+async function setMono(terminal: Terminal, palette: string, wanted: () => boolean, fit: () => void) {
+  const { mono } = terminalOf(palette);
+  if (mono) await Promise.all([400, 700].map((weight) => document.fonts.load(`${weight} 13px "${mono}"`, 'ağ─│❯'))).catch(() => {});
+  if (!wanted()) return;
+  terminal.options.fontFamily = mono ? `"${mono}", ${plainFonts}` : plainFonts;
+  fit();
+}
 /** The main process gives only web and mail addresses to the browser. */
 const openLink = (_event: MouseEvent, address: string) => { window.open(address); };
 
@@ -19,10 +29,11 @@ export interface ToolHandle { send(text: string): Promise<boolean>; press(key: '
 const screenOf = ({ buffer: { active }, rows }: Terminal) => Array.from({ length: rows }, (_, row) => active.getLine(active.baseY + row)?.translateToString(true) ?? '').join('\n');
 
 /** Shows one running tool. */
-export function ChatTerminal({ session, label, font, ref }: { session: number; label: string; font: number; ref?: Ref<ToolHandle> }) {
+export function ChatTerminal({ session, label, font, palette, ref }: { session: number; label: string; font: number; palette: string; ref?: Ref<ToolHandle> }) {
   const place = useRef<HTMLDivElement>(null);
   const shown = useRef<{ terminal: Terminal; fit: FitAddon } | null>(null);
   const size = useRef(font);
+  const colours = useRef(palette);
   useImperativeHandle(ref, () => ({
     async send(text) {
       const terminal = shown.current?.terminal;
@@ -42,9 +53,16 @@ export function ChatTerminal({ session, label, font, ref }: { session: number; l
     shown.current.fit.fit();
   }, [font]);
   useEffect(() => {
+    colours.current = palette;
+    if (!shown.current) return;
+    const { terminal, fit } = shown.current;
+    terminal.options.theme = coloursFor(palette);
+    void setMono(terminal, palette, () => shown.current?.terminal === terminal && colours.current === palette, () => fit.fit());
+  }, [palette]);
+  useEffect(() => {
     const { chat } = window;
     const terminal = new Terminal({
-      theme: colours, fontFamily: '"Cascadia Mono", Consolas, Menlo, monospace', fontSize: size.current, lineHeight: 1.15, scrollback: 5000, minimumContrastRatio: 4.5,
+      theme: coloursFor(colours.current), fontFamily: plainFonts, fontSize: size.current, lineHeight: 1.15, scrollback: 5000, minimumContrastRatio: 4.5,
       allowProposedApi: true, linkHandler: { activate: openLink },
     });
     const fit = new FitAddon();
@@ -89,6 +107,8 @@ export function ChatTerminal({ session, label, font, ref }: { session: number; l
     fit.fit();
     chat.resize(session, terminal.cols, terminal.rows);
     chat.attach(session);
+    const first = colours.current;
+    if (terminalOf(first).mono) void setMono(terminal, first, () => shown.current?.terminal === terminal && colours.current === first, () => fit.fit());
     return () => { shown.current = null; watch.disconnect(); stop(); typed.dispose(); sized.dispose(); terminal.dispose(); };
   }, [session, label]);
   return <div ref={place} className="h-full overflow-hidden" />;

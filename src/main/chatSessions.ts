@@ -3,6 +3,7 @@ import { spawn, type IPty } from 'node-pty';
 import type { ChatInfo, ChatOutput, ChatTool } from '../shared/chat';
 import { chatEnvironment, launchOf } from './chatTools';
 import type { Client, Work } from './officeEvents';
+import { ProgramStatus, statusReply } from './programStatus';
 
 /** Enough to draw the chat again after its page was reloaded. */
 const kept = 1_000_000;
@@ -55,7 +56,8 @@ export class ChatSessions {
   start(folder: string, tool: ChatTool, file: string, how: { resume: boolean; auto: boolean }, known: string[] = [], channel: string | null = null, own = false) {
     const { program, args } = launchOf(file, how);
     const token = randomUUID();
-    const pty = spawn(program, args, { cwd: folder, env: { ...chatEnvironment(process.env), FRAMECREW_CHAT: token }, name: 'xterm-256color', ...this.size });
+    // The terminal layer of Windows itself keeps our answer from Claude Code, see programStatus.ts; the newer one that node-pty brings passes it on.
+    const pty = spawn(program, args, { cwd: folder, env: { ...chatEnvironment(process.env), FRAMECREW_CHAT: token }, name: 'xterm-256color', useConptyDll: tool === 'claude', ...this.size });
     let ended = () => {};
     const old = this.of(folder, tool);
     if (old && !old.running) this.sessions = this.sessions.filter((session) => session !== old);
@@ -66,9 +68,12 @@ export class ChatSessions {
     this.sessions.push(session);
     this.shown.set(key(folder, tool), session.id);
     this.moved(session);
+    const status = new ProgramStatus();
     pty.onData((data) => {
       session.output = (session.output + data).slice(-kept);
-      const asks = asksIn(session.output.slice(-(data.length + longestTitle)));
+      // Antigravity says it in its title, Claude Code in reports of its own once it knows that they are read.
+      if (status.read(data).asked) pty.write(statusReply);
+      const asks = tool === 'claude' ? status.blocked : asksIn(session.output.slice(-(data.length + longestTitle)));
       if (asks !== null && asks !== session.asks) { session.asks = asks; this.listeners.onChange(); }
       this.moved(session);
       this.listeners.onOutput({ session: session.id, data });

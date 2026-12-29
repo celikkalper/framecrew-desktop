@@ -15,7 +15,7 @@ export interface ChatInfo {
   running: boolean;
   /** Nothing moves on its screen: the tool has finished, asks something or waits for a timer of its own. */
   quiet: boolean;
-  /** The tool itself says that it waits for an answer of the user. */
+  /** It waits for the user: the tool itself says so, or an approval of its job is open on the office screen. */
   asks: boolean;
 }
 /** Chats of one tool in one folder that may be open at once; each is a program of its own. */

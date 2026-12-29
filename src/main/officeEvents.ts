@@ -26,7 +26,7 @@ const workOf = ({ id, clientId, channel, channelName }: JobInfo): Work | null =>
 
 /** Follows the live messages of the office and knows which approvals wait. */
 export class ApprovalWatcher {
-  private jobs = new Map<string, { channel: string | null; title: string | null; work: Work | null }>();
+  private jobs = new Map<string, { channel: string | null; client: string | null; title: string | null; work: Work | null }>();
   private waiting = new Map<string, WaitingApproval>();
   private started = false;
 
@@ -39,6 +39,9 @@ export class ApprovalWatcher {
   get works() { return [...this.jobs.values()].flatMap(({ work }) => work ?? []); }
 
   get count() { return this.waiting.size; }
+
+  /** Whether a job of this chat waits for the user's approval. */
+  waitsFor(client: string | null) { return client !== null && [...this.waiting.values()].some(({ jobId }) => this.jobs.get(jobId)?.client === client); }
 
   /** What changed for the user. Cards that already waited when the app came are counted, not announced. */
   apply(message: LiveMessage): ApprovalChange {
@@ -54,12 +57,12 @@ export class ApprovalWatcher {
         this.waiting.clear();
         for (const event of message.lobby) this.follow(lobbyId, event);
         for (const job of message.jobs) {
-          this.jobs.set(job.id, { channel: job.channel, title: null, work: workOf(job) });
+          this.jobs.set(job.id, { channel: job.channel, client: job.clientId ?? null, title: null, work: workOf(job) });
           for (const event of job.events) this.follow(job.id, event);
         }
         break;
       case 'event': this.follow(message.jobId, message.event); break;
-      case 'job': this.jobs.set(message.job.id, { channel: message.job.channel, title: this.jobs.get(message.job.id)?.title ?? null, work: workOf(message.job) }); break;
+      case 'job': this.jobs.set(message.job.id, { channel: message.job.channel, client: message.job.clientId ?? null, title: this.jobs.get(message.job.id)?.title ?? null, work: workOf(message.job) }); break;
       case 'closed':
         this.jobs.delete(message.jobId);
         this.drop(message.jobId);

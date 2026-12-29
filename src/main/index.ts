@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { waitingUpdates, type Action, type AppState, type FolderInfo, type Requirements, type StartState } from '../shared/appState';
 import { chatToolNames, chatTools, isChatFont, isChatTool, mostChats, type ChatInfo, type ChatState, type ChatTool } from '../shared/chat';
+import { lookOf, withPalette } from '../shared/looks';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isRuleChange, type RulesAnswer } from '../shared/rules';
 import type { VaultAnswer, VaultChoice } from '../shared/vault';
@@ -88,13 +89,13 @@ function run() {
   const lookForTools = () => { programs = new Map(chatTools.map((tool) => [tool, findTool(tool)])); };
   /** The chat belongs to the shown office, so it is not there while none is chosen or a new one is being set up. */
   const chatShown = () => settings.chatOpen && current() !== null && !['choose', 'installing', 'preparing'].includes(start.phase);
-  const infoOf = ({ id, number, channel: named, own, running, quiet, asks }: ChatInfo): ChatInfo => ({ id, number, channel: named, own, running, quiet, asks });
+  const infoOf = ({ id, number, channel: named, own, running, quiet, asks }: ChatInfo, waits: boolean): ChatInfo => ({ id, number, channel: named, own, running, quiet, asks: asks || waits });
   const chatState = (): ChatState => ({
     channel, open: chatShown(), tool: settings.chatTool, font: settings.chatFont,
     tools: chatTools.map((id) => {
       const folder = current()?.folder;
       const session = folder ? chats.of(folder, id) : null;
-      return { id, installed: !!programs.get(id), setup: folder ? setupOf(id, folder) : 'done', chats: folder ? chats.all(folder, id).map(infoOf) : [], session: session?.id ?? null, running: session?.running ?? false, connected: !!session?.client };
+      return { id, installed: !!programs.get(id), setup: folder ? setupOf(id, folder) : 'done', chats: folder ? chats.all(folder, id).map((chat) => infoOf(chat, connections.get(folder)?.approvals.waitsFor(chat.client) ?? false)) : [], session: session?.id ?? null, running: session?.running ?? false, connected: !!session?.client };
     }),
   });
   const namesOf = (sessions: { tool: ChatTool; folder: string; channel: string | null }[]) => sessions.map(({ tool, folder, channel: named }) => [chatToolNames[tool], ...(named ? [named] : []), ...(connections.size > 1 ? [path.basename(folder)] : [])].join(' · ')).join(', ');
@@ -103,13 +104,13 @@ function run() {
     folder, name, current: folder === settings.officeFolder, open: office !== null, version: versionOf(folder), waiting: approvals.count, newVersion: approvals.newVersion,
   }));
   const appState = (): AppState => ({
-    start, lang: lang(), theme: settings.theme, time: time(), folder: settings.officeFolder, folders: folderInfo(), requirements, chat: chatState(),
+    start, lang: lang(), theme: settings.theme, look: settings.look, time: time(), folder: settings.officeFolder, folders: folderInfo(), requirements, chat: chatState(),
     appVersion: app.getVersion(), appUpdate: updater.state, installed: app.isPackaged, chatAuto: settings.chatAuto,
     openAtLogin: app.isPackaged && app.getLoginItemSettings({ args: loginArguments }).openAtLogin,
   });
   const newOffice = () => current()?.approvals.newVersion ?? null;
   const updates = () => waitingUpdates(newOffice(), updater.state);
-  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, files: text().files, settings: text().settings, offices: text().offices }, updates: updates(), updatesLabel: text().updatesReady(updates()), chatOpen: chatShown(), time: time() });
+  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, files: text().files, settings: text().settings, offices: text().offices }, updates: updates(), updatesLabel: text().updatesReady(updates()), chatOpen: chatShown(), time: time(), look: `${settings.look.palette} ${settings.look.font}` });
   /** To the app's part of the office page; the page itself gets no messages. */
   const toOffice = (channel: 'office:bar' | 'office:lang', value: OfficeBar | Lang) => {
     if (view.showsOffice(view.page.getURL())) view.page.send(channel, value);
@@ -522,6 +523,8 @@ function run() {
       toOffice('office:lang', value);
     },
     setTheme: (value) => { if (isTheme(value)) { save({ theme: value }); refresh(); } },
+    setPalette: (value) => { save({ look: withPalette(settings.look, lookOf({ palette: value }).palette) }); refresh(); },
+    setFont: (value) => { save({ look: lookOf({ ...settings.look, font: value }) }); refresh(); },
     closeChat: () => { if (settings.chatOpen) toggleChat(); },
     openChat: (value) => { chats.show(value); refresh(); view.chatPage.focus(); },
     endChat: (value) => endChat(value),

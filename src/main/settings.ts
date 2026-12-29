@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chatFont, isChatFont, isChatTool, type ChatTool } from '../shared/chat';
+import { lookOf, type Look } from '../shared/looks';
 import { isTheme, type Theme } from '../shared/officeBar';
 import { isLang, type Lang } from '../shared/strings';
 
@@ -11,6 +12,7 @@ export interface Settings {
   /** The language of the office shown last, or the one chosen here. */
   lang: Lang | null;
   theme: Theme;
+  look: Look;
   chatOpen: boolean;
   chatWidth: number;
   chatFont: number;
@@ -33,6 +35,7 @@ export function readSettings(file: string): Settings {
     officeFolders: [...new Set(officeFolder && !listed.includes(officeFolder) ? [...listed, officeFolder] : listed)],
     lang: isLang(saved.lang) ? saved.lang : null,
     theme: isTheme(saved.theme) ? saved.theme : 'auto',
+    look: lookOf(saved.look),
     chatOpen: saved.chatOpen === true,
     chatWidth: typeof saved.chatWidth === 'number' && Number.isFinite(saved.chatWidth) ? saved.chatWidth : 560,
     chatFont: isChatFont(saved.chatFont) ? saved.chatFont : chatFont.normal,

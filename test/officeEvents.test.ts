@@ -81,3 +81,13 @@ describe('work in progress', () => {
     expect(ongoingWork(snapshot([], [render('stopped')]))).toEqual([]);
   });
 });
+
+it('knows which chat waits for an approval', () => {
+  const watcher = new ApprovalWatcher();
+  const job = (id: string, clientId: string | null) => ({ id, channel: null, clientId, events: [] });
+  watcher.apply({ type: 'snapshot', jobs: [job('j1', 'a'), job('j2', 'b')], lobby: [] });
+  watcher.apply({ type: 'event', jobId: 'j1', event: { type: 'approval.requested', approval: { id: 'x', title: 'Draft' } } as OfficeEvent });
+  expect([watcher.waitsFor('a'), watcher.waitsFor('b'), watcher.waitsFor(null)]).toEqual([true, false, false]);
+  watcher.apply({ type: 'event', jobId: 'j1', event: { type: 'approval.decided', approvalId: 'x' } as OfficeEvent });
+  expect(watcher.waitsFor('a')).toBe(false);
+});

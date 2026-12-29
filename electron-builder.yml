@@ -8,6 +8,8 @@ files:
   - out
   - resources
   - package.json
+  - THIRD_PARTY_NOTICES.md
+  - licenses
   # Of the terminal library only what runs; the prebuilds of other systems are left out below.
   - '!node_modules/node-pty/{src,deps,third_party,scripts,build,typings,binding.gyp}'
   - '!node_modules/node-pty/**/*.{pdb,map,test.js}'

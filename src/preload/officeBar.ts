@@ -87,6 +87,7 @@ export function addOfficeBar() {
     chat.setAttribute('aria-pressed', String(next.chatOpen));
     place();
     setTime();
+    document.documentElement.dataset.look = next.look;
   }
   /** The office keeps its theme itself, so its own (hidden) button is pressed. The moon stands for "go to night". */
   function setTime() {

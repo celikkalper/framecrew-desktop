@@ -1,5 +1,6 @@
 import type { AutoApproveAnswer } from './approvals';
 import type { ChatState } from './chat';
+import type { Look } from './looks';
 import type { Point, Theme, TimeOfDay } from './officeBar';
 import type { RuleChange, RulesAnswer } from './rules';
 import type { Lang } from './strings';
@@ -33,6 +34,7 @@ export interface AppState {
   start: StartState;
   lang: Lang;
   theme: Theme;
+  look: Look;
   /** What the theme means now. */
   time: TimeOfDay;
   folder: string | null;
@@ -50,7 +52,7 @@ export interface AppState {
 /** Everything the app's own pages may ask for. The value is checked in the main process. */
 export type Action =
   | 'chooseFolder' | 'installOffice' | 'startOffice' | 'openLog' | 'checkRequirements' | 'getNode' | 'getGit'
-  | 'showFolder' | 'removeFolder' | 'update' | 'setLang' | 'setTheme' | 'openSettings' | 'officesMenu' | 'setOpenAtLogin'
+  | 'showFolder' | 'removeFolder' | 'update' | 'setLang' | 'setTheme' | 'setPalette' | 'setFont' | 'openSettings' | 'officesMenu' | 'setOpenAtLogin'
   | 'closeChat' | 'showChat' | 'newChat' | 'openChat' | 'endChat' | 'continueChat' | 'checkTools' | 'toolPage' | 'chatWidth' | 'chatFont' | 'setChatAuto';
 
 /** The narrow bridge of the app's own pages; the office page gets nothing. */
