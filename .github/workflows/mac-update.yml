@@ -1,0 +1,38 @@
+# Tries the app's own update on an Apple and on an Intel Mac: an older build of this code brings itself to the newest published version.
+# It publishes nothing. Actions, Mac update, Run workflow; or a push to the branch mac-updater.
+name: Mac update
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-updater]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, app: mac-arm64, chip: apple }
+          - { runner: macos-15-intel, app: mac, chip: intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run installer:mac -- -c.extraMetadata.version=0.7.0
+      - run: node test/macUpdateSmoke.mjs "dist/${{ matrix.app }}/FrameCrew Desktop.app" 0.7.0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mac-update-${{ matrix.chip }}
+          path: dist/mac-update.png
+          retention-days: 7

@@ -26,6 +26,7 @@ import { chooseVault, readVault } from './officeVault';
 import { isOlder, latestVersion, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
 import { OfficeWindow } from './officeWindow';
 import { bringForward, createWindow, isOwnPage, loadPage, ownPage, limitPermissions } from './pages';
+import { MacUpdate, ownBundle } from './macUpdate';
 import { mac } from './platform';
 import { checkRequirements, downloadPages, refreshPath } from './requirements';
 import { readSettings, saveSettings } from './settings';
@@ -75,9 +76,11 @@ function run() {
   let updateNotice: Notification | undefined;
   /** The Update button was pressed while the app's new version was still downloading. */
   let installWhenReady = false;
-  const updater = new AppUpdater(app.isPackaged, app.getVersion(), () => refresh(), (version) => {
-    if (installWhenReady && !busy) { installWhenReady = false; void installApp(true); return; }
-    updateNotice = new Notification({ title: mac ? text().appAvailable(version) : text().appReady(version), body: mac ? text().appAvailableHint : text().appReadyHint });
+  const onMac = new MacUpdate(path.join(app.getPath('userData'), 'update'), ownBundle(process.execPath), mac ? process.getSystemVersion() : '');
+  const updater = new AppUpdater(app.isPackaged, app.getVersion(), onMac, () => refresh(), (version) => {
+    const ready = updater.state.status === 'ready';
+    if (ready && installWhenReady && !busy) { installWhenReady = false; void installApp(true); return; }
+    updateNotice = new Notification({ title: ready ? text().appReady(version) : text().appAvailable(version), body: ready ? text().appReadyHint : text().appAvailableHint });
     updateNotice.on('click', () => { view.bringForward(); void update(); });
     updateNotice.show();
   });

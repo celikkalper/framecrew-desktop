@@ -29,18 +29,6 @@ export async function latestVersion(of: 'framecrew' | 'framecrew-desktop' = 'fra
   } catch { return null; }
 }
 
-/** The newest version of this app that has the file for this Mac: these are not made for every version. Null when GitHub cannot be asked. */
-export async function latestForMac(ask: typeof fetch = fetch, arch: string = process.arch): Promise<string | null> {
-  try {
-    const response = await ask('https://api.github.com/repos/celikkalper/framecrew-desktop/releases?per_page=50', { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return null;
-    const releases = await response.json() as { tag_name: string; draft: boolean; prerelease: boolean; assets: { name: string }[] }[];
-    const versions = releases.filter((release) => !release.draft && !release.prerelease && release.assets.some(({ name }) => name.endsWith(`-mac-${arch}.dmg`)))
-      .map((release) => /^v?(\d+\.\d+\.\d+)$/.exec(release.tag_name)?.[1]).filter((version) => version !== undefined);
-    return versions.reduce<string | null>((newest, version) => (!newest || isOlder(newest, version) ? version : newest), null);
-  } catch { return null; }
-}
-
 /** The video that renders in this folder now. The render keeps this file as long as it runs. */
 export function renderingIn(folder: string): string | null {
   try {

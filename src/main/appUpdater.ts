@@ -1,6 +1,8 @@
+import { app } from 'electron';
 import updater from 'electron-updater';
 import type { AppUpdate } from '../shared/appState';
-import { isOlder, latestForMac } from './officeUpdater';
+import { latestForMac, type MacFile, type MacUpdate } from './macUpdate';
+import { isOlder } from './officeUpdater';
 import { mac } from './platform';
 
 /** The page to download a version from: the newest page may have no files for a Mac. */
@@ -9,15 +11,15 @@ const every = 3 * 60 * 60_000;
 
 /**
  * New versions of this app, from the releases of its repository. They are looked for and downloaded in the background;
- * the user installs one with a click, or it is installed when the app is quit. On a Mac an app without Apple's certificate cannot
- * replace itself: there a new version is only announced ('available'), and the user downloads it.
+ * the user installs one with a click, or it is installed when the app is quit. On a Mac macUpdate.ts does that; where it cannot,
+ * a new version is only announced ('available'), and the user downloads it.
  */
 export class AppUpdater {
   state: AppUpdate;
   private timer: NodeJS.Timeout | undefined;
   private asking: Promise<void> | undefined;
 
-  constructor(installed: boolean, private current: string, private onChange: () => void, private onReady: (version: string) => void) {
+  constructor(installed: boolean, private current: string, private onMac: MacUpdate, private onChange: () => void, private onReady: (version: string) => void) {
     this.state = { status: installed ? 'idle' : 'unavailable' };
     if (!installed || mac) return;
     const { autoUpdater } = updater;
@@ -57,17 +59,41 @@ export class AppUpdater {
   private async look() {
     const known = this.state.version;
     if (!known) this.set({ status: 'checking' });
-    const version = await latestForMac();
-    if (!version) { if (!known) this.set({ status: 'failed' }); return; }
+    const file = await latestForMac();
+    if (!file) { if (!known) this.set({ status: 'failed' }); return; }
+    const { version } = file;
     if (!isOlder(this.current, version)) return this.set({ status: 'current' });
+    if (this.onMac.can(file)) { void this.prepare(file); return; }
     this.set({ status: 'available', version });
     if (version !== known) this.onReady(version);
   }
 
+  private async prepare(file: MacFile) {
+    const { version } = file;
+    this.set({ status: 'downloading', version, percent: 0 });
+    try {
+      await this.onMac.prepare(file, (percent) => this.set({ status: 'downloading', version, percent }));
+      this.set({ status: 'ready', version });
+      this.onReady(version);
+    } catch (error) {
+      console.error(error);
+      if (this.onMac.can(file)) return this.set({ status: 'failed' });
+      this.set({ status: 'available', version });
+      this.onReady(version);
+    }
+  }
+
   /** Closes the app, installs and opens it again. */
-  install() { updater.autoUpdater.quitAndInstall(true, true); }
+  install() {
+    if (!mac) return updater.autoUpdater.quitAndInstall(true, true);
+    this.onMac.replace(true);
+    app.quit();
+  }
   /** Whether quitting may install the downloaded version. */
-  installOnQuit(allowed: boolean) { if (!mac) updater.autoUpdater.autoInstallOnAppQuit = allowed; }
+  installOnQuit(allowed: boolean) {
+    if (!mac) updater.autoUpdater.autoInstallOnAppQuit = allowed;
+    else if (allowed) this.onMac.replace(false);
+  }
 
   private set(state: AppUpdate) { this.state = state; this.onChange(); }
 }

@@ -13,8 +13,8 @@ Opens the [FrameCrew](https://github.com/celikkalper/framecrew) office in a wind
 ### Mac
 
 1. Not every version has files for a Mac. Download the file for yours from the newest one that does in [Releases](https://github.com/celikkalper/framecrew-desktop/releases): `...-mac-arm64.dmg` for Apple chips (M1 and later), `...-mac-x64.dmg` for Intel. macOS 13 (Ventura) or newer is needed. The Apple menu → About This Mac says which one you have.
-2. Open it and drag **FrameCrew Desktop** to **Applications**, then open it there. The Mac blocks it the first time, because the app has no Apple certificate: go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. This is needed once per version.
-3. Go on as in step 3 above. On a Mac the app tells you about its own new versions and opens the download page; the office is updated by the app itself. The app's settings are in `~/Library/Application Support/framecrew-desktop`; delete that folder too when you remove the app.
+2. Open it and drag **FrameCrew Desktop** to **Applications**, then open it there. The Mac blocks it the first time, because the app has no Apple certificate: go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. This is needed once for each version you install by hand.
+3. Go on as in step 3 above. The app then updates itself and the office, as on Windows. Where it cannot replace itself, for example because it is not in Applications, it opens the download page instead. The app's settings are in `~/Library/Application Support/framecrew-desktop`; delete that folder too when you remove the app.
 
 ![Drawing of the Windows warning: 1. More info, 2. Run anyway](docs/unknown-publisher.svg)
 
@@ -73,8 +73,8 @@ A pushed tag `vX.Y.Z` that equals the version in `package.json` builds the Windo
 **Mac'te kurulum**
 
 1. [Releases](https://github.com/celikkalper/framecrew-desktop/releases) sayfasında Mac dosyası olan en yeni sürümden (her sürümde olmaz) Mac'ine uyan dosyayı indir: Apple çipli (M1 ve sonrası) için `...-mac-arm64.dmg`, Intel için `...-mac-x64.dmg`. macOS 13 (Ventura) ya da üstü gerekir. Hangisi olduğu Apple menüsü → Bu Mac Hakkında'da yazar.
-2. Dosyayı aç, **FrameCrew Desktop**'ı **Uygulamalar**'a sürükle ve oradan aç. Uygulamanın Apple sertifikası olmadığı için Mac ilk açılışta engeller: **Sistem Ayarları → Gizlilik ve Güvenlik** sayfasında aşağı in, **Yine de Aç**'a bas. Her sürümde bir kez gerekir.
-3. Yukarıdaki 3. adımla sürdür. Mac'te uygulama kendi yeni sürümünü haber verir ve indirme sayfasını açar; ofisi yine kendisi günceller. Ayarları `~/Library/Application Support/framecrew-desktop` klasöründedir; uygulamayı kaldırınca o klasörü de sil.
+2. Dosyayı aç, **FrameCrew Desktop**'ı **Uygulamalar**'a sürükle ve oradan aç. Uygulamanın Apple sertifikası olmadığı için Mac ilk açılışta engeller: **Sistem Ayarları → Gizlilik ve Güvenlik** sayfasında aşağı in, **Yine de Aç**'a bas. Elle kurduğun her sürümde bir kez gerekir.
+3. Yukarıdaki 3. adımla sürdür. Uygulama bundan sonra Windows'taki gibi kendini de ofisi de günceller. Kendini değiştiremediği yerde, örneğin Uygulamalar klasöründe değilse, indirme sayfasını açar. Ayarları `~/Library/Application Support/framecrew-desktop` klasöründedir; uygulamayı kaldırınca o klasörü de sil.
 
 **Bilmen gerekenler**
 
