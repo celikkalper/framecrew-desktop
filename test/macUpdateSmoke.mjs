@@ -39,21 +39,37 @@ for (const way of ['button', 'quit']) {
   const app = spawn(`${place}/Contents/MacOS/FrameCrew Desktop`, ['--inspect=9444', '--remote-debugging-port=9333', `--user-data-dir=${data}`], { env, stdio: 'inherit' });
   const main = await until('the old app runs', 60, async () => (await targets(9444))[0]?.webSocketDebuggerUrl);
   const page = await until('its page', 60, async () => (await targets(9333)).find(({ type, url }) => type === 'page' && url.startsWith('file:'))?.webSocketDebuggerUrl);
+  // The questions of the app are windows of the Mac itself; here they are answered with a button by its number, at first the second: not now.
+  // GitHub lets the many users of its machines ask only so often without a name, so the app's question about versions carries the run's own.
+  const electron = "process.getBuiltinModule('module').createRequire(process.execPath)('electron')";
+  await evaluate(main, `(() => {
+    globalThis.answer = 1;
+    ${electron}.dialog.showMessageBox = async (...given) => { console.log('asked: ' + given.at(-1).message); return { response: globalThis.answer, checkboxChecked: false }; };
+    const ask = globalThis.fetch;
+    globalThis.fetch = (url, how = {}) => ask(url, String(url).startsWith('https://api.github.com/') ? { ...how, headers: { ...how.headers, authorization: ${JSON.stringify(`Bearer ${process.env.GH_TOKEN}`)} } } : how);
+    return true;
+  })()`);
   let told = '';
+  let again = false;
   const update = await until('the new version is downloaded and checked', 300, async () => {
     const state = await evaluate(page, 'window.desktop.getState().then(({ appUpdate }) => appUpdate)');
     if (JSON.stringify(state) !== told && state.status !== 'downloading') console.log(told = JSON.stringify(state));
+    if (state.status === 'failed' && !state.version && !again) {
+      again = true;
+      const { status, headers } = await fetch('https://api.github.com/repos/celikkalper/framecrew-desktop/releases?per_page=1');
+      console.log(`GitHub without a name: ${status}, ${headers.get('x-ratelimit-remaining')} questions left`);
+      await evaluate(page, "window.desktop.act('update')");
+      return false;
+    }
     if (state.status === 'failed' || state.status === 'available') throw new Error(`The update stopped: ${JSON.stringify(state)}`);
     return state.status === 'ready' && state;
   });
-  // The questions of the app are windows of the Mac itself; here each is answered with its first button.
-  const electron = "process.getBuiltinModule('module').createRequire(process.execPath)('electron')";
-  await evaluate(main, `(() => { const { dialog } = ${electron}; dialog.showMessageBox = async (...given) => { console.log('asked: ' + given.at(-1).message); return { response: 0, checkboxChecked: false }; }; return true; })()`);
+  await evaluate(main, 'globalThis.answer = 0');
   if (way === 'button') void evaluate(page, "window.desktop.act('update')").catch(() => {});
   else void evaluate(main, `(${electron}.app.quit(), true)`).catch(() => {});
   await until('the old app has ended', 60, () => app.exitCode !== null || app.signalCode !== null);
   await until(`version ${update.version} is in its place`, 60, () => versionAt() === update.version);
-  await until('nothing is left of the old one', 30, () => { const left = readdirSync(path.join(data, 'update')); return !left.length; });
+  await until('nothing is left of the old one', 30, () => { const left = readdirSync(path.join(data, 'update')); return !left.length || (console.log(`still there: ${left}`), false); });
   execFileSync('codesign', ['--verify', '--deep', '--strict', place], { stdio: 'inherit' });
   console.log(`marks of the file: ${execFileSync('xattr', [place], { encoding: 'utf8' }).trim().replaceAll('\n', ', ') || 'none'}`);
   if (way === 'button') {

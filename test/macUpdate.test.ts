@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,11 +83,10 @@ describe.runIf(process.platform === 'darwin')('on a Mac', () => {
     const update = new MacUpdate(folder, own, '15.0');
     await update.prepare(offer('0.9.0'), () => {});
     expect(versionAt(own)).toBe('0.8.0');
-    expect(existsSync(path.join(folder, 'update.dmg'))).toBe(false);
+    expect(readdirSync(folder)).toEqual(['FrameCrew Desktop.app']);
     update.replace(false, ended());
-    await vi.waitFor(() => { expect(versionAt(own)).toBe('0.9.0'); expect(existsSync(path.join(folder, 'old.app'))).toBe(false); }, 10_000);
+    await vi.waitFor(() => { expect(versionAt(own)).toBe('0.9.0'); expect(readdirSync(folder)).toEqual([]); }, 10_000);
     execFileSync('codesign', ['--verify', '--deep', '--strict', own]);
-    expect(existsSync(path.join(folder, 'failed'))).toBe(false);
   }, 60_000);
 
   it('brings the old version back when the new one is broken, and does not try it again', async () => {

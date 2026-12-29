@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { accessSync, constants, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, createWriteStream, existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -129,6 +129,7 @@ export class MacUpdate {
       mkdirSync(mount);
       await run('/usr/bin/hdiutil', 'attach', image, '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mount);
       try { await run('/usr/bin/ditto', path.join(mount, bundle), app); } finally { await runCommand('/usr/bin/hdiutil', ['detach', mount, '-force']); }
+      rmdirSync(mount);
       await check(app, file.version, this.system);
       this.ready = { version: file.version, app };
     } catch (error) {

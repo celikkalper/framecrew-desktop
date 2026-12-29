@@ -30,6 +30,8 @@ jobs:
       - run: npm test
       - run: npm run installer:mac -- -c.extraMetadata.version=0.7.0
       - run: node test/macUpdateSmoke.mjs "dist/${{ matrix.app }}/FrameCrew Desktop.app" 0.7.0
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
