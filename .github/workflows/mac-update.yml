@@ -1,11 +1,9 @@
 # Tries the app's own update on an Apple and on an Intel Mac: an older build of this code brings itself to the newest published version.
-# It publishes nothing. Actions, Mac update, Run workflow; or a push to the branch mac-updater.
+# It publishes nothing. Actions, Mac update, Run workflow.
 name: Mac update
 
 on:
   workflow_dispatch:
-  push:
-    branches: [mac-updater]
 
 permissions:
   contents: read
