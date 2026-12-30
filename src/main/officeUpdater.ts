@@ -19,13 +19,11 @@ export function versionOf(folder: string): string | null {
   try { return (JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8')) as { version?: string }).version ?? null; } catch { return null; }
 }
 
-/** The newest published office (or app), or null when GitHub cannot be asked. */
+/** The newest published office (or app), or null when GitHub cannot be asked. Its page leads to the newest one; the API would answer only 60 times an hour for a whole connection. */
 export async function latestVersion(of: 'framecrew' | 'framecrew-desktop' = 'framecrew', ask: typeof fetch = fetch): Promise<string | null> {
   try {
-    const response = await ask(`https://api.github.com/repos/celikkalper/${of}/releases/latest`, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return null;
-    const { tag_name: tag } = await response.json() as { tag_name?: string };
-    return /^v?(\d+\.\d+\.\d+)$/.exec(tag ?? '')?.[1] ?? null;
+    const response = await ask(`https://github.com/celikkalper/${of}/releases/latest`, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+    return response.ok ? /\/tag\/v?(\d+\.\d+\.\d+)$/.exec(response.url)?.[1] ?? null : null;
   } catch { return null; }
 }
 

@@ -41,10 +41,10 @@ describe('rules of the office', () => {
 });
 
 it('knows the newest office, or nothing when GitHub does not answer', async () => {
-  const says = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
-  expect(await latestVersion('framecrew', says(200, { tag_name: 'v1.27.0' }))).toBe('1.27.0');
-  expect(await latestVersion('framecrew', says(200, { tag_name: 'nightly' }))).toBeNull();
-  expect(await latestVersion('framecrew', says(403, {}))).toBeNull();
+  const says = (status: number, page: string) => (async () => ({ ok: status === 200, url: `https://github.com/celikkalper/framecrew/releases${page}` })) as unknown as typeof fetch;
+  expect(await latestVersion('framecrew', says(200, '/tag/v1.27.0'))).toBe('1.27.0');
+  expect(await latestVersion('framecrew', says(200, '/tag/nightly'))).toBeNull();
+  expect(await latestVersion('framecrew', says(429, '/latest'))).toBeNull();
   expect(await latestVersion('framecrew', () => Promise.reject(new Error('offline')))).toBeNull();
 });
 
