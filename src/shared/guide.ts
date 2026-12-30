@@ -19,11 +19,11 @@ export const guide: GuideTopic[] = [
   topic('channel', 'Kanal kurma ya da var olanı ekleme', 'Set up a channel or add one you have', [
     'Yeni kanal için sohbete **Yeni kanal kur** yaz: niş, isim, marka ve ilk fikirler sırayla gelir.',
     'YouTube\'da kanalın varsa **Mevcut kanalı bağla** yaz ve bağlantısını ver.',
-    'Yalnızca Instagram için **Instagram\'ı kur** yaz.',
+    'Yalnızca Instagram için **Instagram\'ı kur**, TikTok için **TikTok\'u kur** yaz.',
   ], [
     'For a new channel write **New channel** in the chat: niche, name, brand and the first ideas come one after another.',
     'If you have a channel on YouTube, write **Connect existing channel** and give its link.',
-    'For Instagram alone write **Set up Instagram**.',
+    'For Instagram alone write **Set up Instagram**, for TikTok **Set up TikTok**.',
   ]),
   topic('video', 'Video yapma', 'Make a video', [
     'Ofis ekranında kanalı seç, sohbete **Yeni video** yaz.',
@@ -63,12 +63,12 @@ export const guide: GuideTopic[] = [
     'Press a video to see its state and its links.',
     'To fill the free publish days write **Channel plan** in the chat.',
   ]),
-  topic('accounts', 'YouTube ve Instagram bağlama', 'Connect YouTube and Instagram', [
-    'Sohbete **YouTube\'u bağla** ya da **Instagram\'ı bağla** yaz ve kanalı söyle.',
+  topic('accounts', 'YouTube, Instagram ve TikTok bağlama', 'Connect YouTube, Instagram and TikTok', [
+    'Sohbete **YouTube\'u bağla**, **Instagram\'ı bağla** ya da **TikTok\'u bağla** yaz ve kanalı söyle.',
     'Açılan sayfada kendi hesabınla giriş yap. Parolanı sohbete yazma.',
     'Bağlanınca **İstatistik** o kanalın sayılarını gösterir; yüklemeden önce yine senin onayın istenir.',
   ], [
-    'Write **Connect YouTube** or **Connect Instagram** in the chat and name the channel.',
+    'Write **Connect YouTube**, **Connect Instagram** or **Connect TikTok** in the chat and name the channel.',
     'Sign in with your own account on the page that opens. Never write your password in the chat.',
     'Then **Statistics** shows the numbers of that channel; before an upload you are still asked for approval.',
   ]),

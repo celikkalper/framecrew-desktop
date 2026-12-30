@@ -35,9 +35,15 @@ export const commandGroups: CommandGroup[] = [
     command('post', 'Yeni gönderi:', 'New post:', 'Kaydırmalı gönderi, tek görsel ya da hikâye; konusunu yaz', 'A carousel, single picture or story; write its topic'),
     command('fromVideo', 'Videodan Instagram', 'Instagram from video', 'Bitmiş videodan gönderi ve hikâyeler', 'Posts and stories from a finished video'),
   ] },
+  { name: { tr: 'TikTok', en: 'TikTok' }, commands: [
+    command('tiktok', "TikTok'u kur", 'Set up TikTok', 'Profil, konular, görünüm ve ilk fikirler', 'Profile, themes, look and the first ideas'),
+    command('tiktokPost', 'Yeni TikTok gönderisi:', 'New TikTok post:', 'Kaydırmalı gönderi ya da tek görsel; konusunu yaz', 'A carousel or single picture; write its topic'),
+    command('tiktokFromVideo', 'Videodan TikTok', 'TikTok from video', 'Bitmiş videodan kısa videolar ve gönderi', 'Short videos and a post from a finished video'),
+  ] },
   { name: { tr: 'Bağlantılar', en: 'Connections' }, commands: [
     command('youtube', "YouTube'u bağla", 'Connect YouTube', 'Otomatik yükleme ve kendi kanal verin için', 'For automatic upload and your own channel data'),
     command('instagramAccount', "Instagram'ı bağla", 'Connect Instagram', 'Onayladığın gönderiyi ofis paylaşır', 'The office posts what you approved'),
+    command('tiktokAccount', "TikTok'u bağla", 'Connect TikTok', 'Hesabın istatistiklerini ofiste gösterir', 'Shows the numbers of the account in the office'),
     command('phone', 'Telefon bildirimlerini aç', 'Turn on phone notifications', 'Yayın saati ve bekleyen onay telefonuna gelir', 'Publish times and waiting approvals on your phone'),
   ] },
   { name: { tr: 'Ofis', en: 'Office' }, commands: [
