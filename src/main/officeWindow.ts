@@ -24,6 +24,8 @@ export class OfficeWindow {
   private readonly side = new WebContentsView({ webPreferences: pagePreferences });
   /** Menus over both parts. */
   readonly menu: MenuLayer;
+  /** Colours, themes and fonts, over both parts as well. */
+  readonly look: MenuLayer;
   /** The part the user worked in last; it gets the keyboard back with the window. */
   private active = this.office;
   /** The office on the window; null while the start screen is shown. */
@@ -33,9 +35,10 @@ export class OfficeWindow {
   private filled = false;
   private menuBar = false;
 
-  constructor({ hidden }: { hidden: boolean }) {
+  constructor({ hidden, openSettings }: { hidden: boolean; openSettings: () => void }) {
     this.window = new BaseWindow({ ...windowLook, width: 1440, height: 900, minWidth: 640, minHeight: 600, show: false });
     this.menu = new MenuLayer(this.window);
+    this.look = new MenuLayer(this.window, 'look', openSettings);
     this.side.setVisible(false);
     for (const view of [this.office, this.side]) {
       view.setBackgroundColor(windowLook.backgroundColor);

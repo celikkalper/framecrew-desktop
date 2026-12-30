@@ -66,7 +66,7 @@ function run() {
   const time = () => timeFor(settings.theme, new Date().getHours());
   const current = () => (settings.officeFolder ? connections.get(settings.officeFolder) ?? null : null);
 
-  const view = new OfficeWindow({ hidden: process.argv.includes('--hidden') || (mac && app.getLoginItemSettings().wasOpenedAtLogin) });
+  const view = new OfficeWindow({ openSettings, hidden: process.argv.includes('--hidden') || (mac && app.getLoginItemSettings().wasOpenedAtLogin) });
   const notifications = new ApprovalNotifications((folder, jobId) => {
     view.bringForward();
     const connection = connections.get(folder);
@@ -119,7 +119,7 @@ function run() {
   });
   const newOffice = () => current()?.approvals.newVersion ?? null;
   const updates = () => waitingUpdates(newOffice(), updater.state);
-  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, files: text().files, settings: text().settings }, updates: updates(), updatesLabel: text().updatesReady(updates()), chatOpen: chatShown(), time: time(), look: `${settings.look.palette} ${settings.look.font}` });
+  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, files: text().files, look: text().appearance, settings: text().settings }, updates: updates(), updatesLabel: text().updatesReady(updates()), chatOpen: chatShown(), time: time(), look: `${settings.look.palette} ${settings.look.font}` });
   /** To the app's part of the office page; the page itself gets no messages. */
   const toOffice = (channel: 'office:bar' | 'office:lang', value: OfficeBar | Lang) => {
     if (view.showsOffice(view.page.getURL())) view.page.send(channel, value);
@@ -134,7 +134,7 @@ function run() {
     settingsWindow?.setTitle(text().settings);
     toOffice('office:bar', officeBar());
     view.setChat(state.chat.open, settings.chatWidth);
-    for (const page of [view.page, view.chatPage, view.menu.page, settingsWindow?.webContents]) if (page && isOwnPage(page.getURL())) page.send('app:state', state);
+    for (const page of [view.page, view.chatPage, view.menu.page, view.look.page, settingsWindow?.webContents]) if (page && isOwnPage(page.getURL())) page.send('app:state', state);
   }
   const setStart = (next: StartState) => { start = next; refresh(); };
   const showStart = async (next: StartState) => { setStart(next); await view.showStart(); refresh(); };
@@ -645,7 +645,8 @@ function run() {
 
   // From the app's own part of the office page. It can only press the app's buttons.
   const fromOffice = ({ sender, senderFrame }: IpcMainEvent | IpcMainInvokeEvent) => sender === view.page && senderFrame?.parent === null && view.showsOffice(senderFrame.url);
-  const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, files: (at) => void openFilesMenu(at), settings: openSettings };
+  const openLook = (at: Point) => { const factor = view.page.getZoomFactor(); view.look.show([], { x: at.x * factor, y: at.y * factor }, view.page); };
+  const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, files: (at) => void openFilesMenu(at), look: openLook, settings: openSettings };
   ipcMain.handle('office:bar', (event) => (fromOffice(event) ? officeBar() : null));
   ipcMain.on('office:channel', (event, name: unknown) => {
     if (!fromOffice(event) || typeof name !== 'string') return;

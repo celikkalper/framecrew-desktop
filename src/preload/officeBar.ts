@@ -8,7 +8,7 @@ import type { Lang } from '../shared/strings';
  * the row in a narrow window. The page's scripts get no access to this; they only see the elements.
  * If an office has another top row, nothing is placed and the main process shows the menu bar instead.
  */
-const order: BarButton[] = ['chat', 'files', 'settings'];
+const order: BarButton[] = ['chat', 'files', 'look', 'settings'];
 const menu = () => document.querySelector('header #menu');
 const themeButton = () => menu()?.querySelector('svg.lucide-moon, svg.lucide-sun')?.closest('button') ?? null;
 const languageSwitch = () => [...(menu()?.querySelectorAll<HTMLElement>('[data-slot="toggle-group"]') ?? [])].find((group) => group.textContent === 'TREN') ?? null;
@@ -25,6 +25,7 @@ function icon(size: string, d: string) {
   return svg;
 }
 const openFolder = () => icon('16', 'm6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2');
+const palette = () => icon('16', 'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8zM13.5 6.5h.01M17.5 10.5h.01M6.5 12.5h.01M8.5 7.5h.01');
 const gear = () => icon('16', 'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0');
 
 function badge() {
@@ -47,7 +48,7 @@ export function addOfficeBar() {
     // The office colours the buttons of this row by this name.
     button.dataset.slot = 'button';
     button.append(document.createElement('span'));
-    if (name === 'files') button.setAttribute('aria-haspopup', 'menu');
+    if (name === 'files' || name === 'look') button.setAttribute('aria-haspopup', name === 'files' ? 'menu' : 'dialog');
     button.addEventListener('click', (event) => {
       // Only a press by the user, not one made by a script of the page.
       if (!event.isTrusted) return;
@@ -58,11 +59,13 @@ export function addOfficeBar() {
   }));
   group.append(...buttons.values());
   const badges = [badge(), badge()] as const;
-  // Files and Settings are drawings, as wide as they are high; their names are told by the tooltip and to screen readers.
+  // Files, the look and Settings are drawings, as wide as they are high; their names are told by the tooltip and to screen readers.
   const settings = buttons.get('settings')!;
   const files = buttons.get('files')!;
-  for (const button of [files, settings]) Object.assign(button.style, { position: 'relative', aspectRatio: '1', padding: '0' });
+  const look = buttons.get('look')!;
+  for (const button of [files, look, settings]) Object.assign(button.style, { position: 'relative', aspectRatio: '1', padding: '0' });
   files.replaceChildren(openFolder());
+  look.replaceChildren(palette());
   settings.replaceChildren(gear(), badges[0]);
 
   function place() {
@@ -83,8 +86,7 @@ export function addOfficeBar() {
   function show(next: OfficeBar) {
     bar = next;
     buttons.get('chat')!.firstElementChild!.textContent = next.labels.chat;
-    files.title = next.labels.files;
-    files.setAttribute('aria-label', next.labels.files);
+    for (const [button, label] of [[files, next.labels.files], [look, next.labels.look]] as const) { button.title = label; button.setAttribute('aria-label', label); }
     settings.title = next.labels.settings;
     settings.setAttribute('aria-label', next.updates ? `${next.labels.settings}, ${next.updatesLabel}` : next.labels.settings);
     for (const mark of badges) {

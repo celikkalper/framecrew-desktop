@@ -18,13 +18,14 @@ export function placeMenu({ x, y }: Point, size: { width: number; height: number
   return { x: within(x - edge, room.width - width), y: within(y - edge, room.height - height), width, height };
 }
 
-/** The menus of the main window, over its pages. One page is kept for all of them, so that only the first one takes a moment. */
+/** What lies over the pages of the main window: its menus, or the look (LookScreen). One page is kept for each, so that only the first opening takes a moment. */
 export class MenuLayer {
   private view: WebContentsView | null = null;
   private open: { entries: MenuEntry[]; at: Point; from: WebContents; late: NodeJS.Timeout } | null = null;
   private left = { at: '', time: 0 };
 
-  constructor(private readonly window: BaseWindow) {
+  /** `otherwise` stands in for a page that draws no menu and did not come. */
+  constructor(private readonly window: BaseWindow, private readonly name: 'menu' | 'look' = 'menu', private readonly otherwise?: () => void) {
     for (const change of ['blur', 'resize', 'hide'] as const) window.on(change as 'blur', () => this.close());
   }
 
@@ -39,6 +40,7 @@ export class MenuLayer {
     this.close();
     const late = setTimeout(() => {
       this.close();
+      if (this.otherwise) return this.otherwise();
       Menu.buildFromTemplate(entries.map((entry) => (entry.kind === 'line' ? { type: 'separator' } : { label: entry.label.replaceAll('&', '&&'), enabled: entry.kind === 'item' && !entry.disabled, click: entry.click }))).popup({ window: this.window, x: Math.round(at.x), y: Math.round(at.y) });
     }, patience);
     this.open = { entries, at, from, late };
@@ -67,7 +69,7 @@ export class MenuLayer {
     // A press anywhere else, also in the chat beside it.
     page.on('blur', () => this.close());
     page.once('render-process-gone', () => { this.close(); this.window.contentView.removeChildView(view); this.view = null; });
-    void loadPage(page, `${ownPage}#menu`);
+    void loadPage(page, `${ownPage}#${this.name}`);
     return view;
   }
 

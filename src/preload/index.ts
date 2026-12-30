@@ -64,5 +64,5 @@ else {
   contextBridge.exposeInMainWorld('desktop', bridge);
   if (location.hash === '#chat') contextBridge.exposeInMainWorld('chat', chat);
   if (location.hash === '#message') contextBridge.exposeInMainWorld('message', message);
-  if (location.hash === '#menu') contextBridge.exposeInMainWorld('menu', menu);
+  if (location.hash === '#menu' || location.hash === '#look') contextBridge.exposeInMainWorld('menu', menu);
 }

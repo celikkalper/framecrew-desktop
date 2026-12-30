@@ -1,5 +1,5 @@
 /** The app's own buttons in the top row of the office. */
-export type BarButton = 'chat' | 'files' | 'settings';
+export type BarButton = 'chat' | 'files' | 'look' | 'settings';
 export interface OfficeBar {
   labels: Record<BarButton, string>;
   /** How many new versions wait: of the office, of the app. A number on Settings, with these words for it. */
