@@ -16,13 +16,16 @@ const versionLink = () => menu()?.querySelector<HTMLElement>('a[href*="/framecre
 const menuButton = () => document.querySelector<HTMLElement>('header button[aria-controls="menu"]');
 const newVersion = () => menu()?.querySelector<HTMLElement>('#new-version') ?? null;
 
-function arrow() {
+/** A drawing of Lucide, as the office uses them. */
+function icon(size: string, d: string) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  for (const [name, value] of Object.entries({ viewBox: '0 0 24 24', width: '14', height: '14', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'aria-hidden': 'true' })) svg.setAttribute(name, value);
+  for (const [name, value] of Object.entries({ viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(name, value);
   svg.append(document.createElementNS('http://www.w3.org/2000/svg', 'path'));
-  svg.firstElementChild!.setAttribute('d', 'm6 9 6 6 6-6');
+  svg.firstElementChild!.setAttribute('d', d);
   return svg;
 }
+const arrow = () => icon('14', 'm6 9 6 6 6-6');
+const gear = () => icon('16', 'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0');
 
 function badge() {
   const mark = document.createElement('span');
@@ -55,8 +58,10 @@ export function addOfficeBar() {
   }));
   group.append(...buttons.values());
   const badges = [badge(), badge()] as const;
-  buttons.get('settings')!.style.position = 'relative';
-  buttons.get('settings')!.append(badges[0]);
+  // Settings is a gear, as wide as it is high; its name is told by the tooltip and to screen readers.
+  const settings = buttons.get('settings')!;
+  Object.assign(settings.style, { position: 'relative', aspectRatio: '1', padding: '0' });
+  settings.replaceChildren(gear(), badges[0]);
 
   function place() {
     const row = menu();
@@ -75,7 +80,9 @@ export function addOfficeBar() {
   }
   function show(next: OfficeBar) {
     bar = next;
-    for (const [name, button] of buttons) button.firstElementChild!.textContent = next.labels[name];
+    for (const [name, button] of buttons) if (name !== 'settings') button.firstElementChild!.textContent = next.labels[name];
+    settings.title = next.labels.settings;
+    settings.setAttribute('aria-label', next.updates ? `${next.labels.settings}, ${next.updatesLabel}` : next.labels.settings);
     for (const mark of badges) {
       mark.textContent = String(next.updates);
       mark.setAttribute('aria-label', next.updatesLabel);
