@@ -4,6 +4,7 @@ import type { Look } from './looks';
 import type { Point, Theme, TimeOfDay } from './officeBar';
 import type { RuleChange, RulesAnswer } from './rules';
 import type { Lang } from './strings';
+import type { Ai33Answer } from './ai33';
 import type { VaultAnswer, VaultChoice } from './vault';
 
 export interface Requirements { node: { ok: boolean; version: string | null }; git: { ok: boolean; version: string | null } }
@@ -68,6 +69,9 @@ export interface DesktopBridge {
   /** Whether idea and script pass by themselves in the shown office. */
   getAutoApprove(): Promise<AutoApproveAnswer>;
   saveAutoApprove(office: string, on: boolean): Promise<boolean>;
+  /** The ai33 key: whether one is saved, and the page in the browser where another one is pasted. */
+  getAi33(): Promise<Ai33Answer>;
+  changeAi33Key(office: string): Promise<boolean>;
   /** The Obsidian vault of the shown office. A change names the office it is meant for; the folder is picked in a dialog of the main process. */
   getVault(): Promise<VaultAnswer>;
   chooseVault(office: string): Promise<VaultChoice>;

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { waitingUpdates, type AppUpdate } from '../../shared/appState';
 import { strings } from '../../shared/strings';
+import { Ai33Section } from './Ai33Section';
 import { AutoSection } from './AutoSection';
 import { Badge } from './Badge';
 import { Check } from './Check';
@@ -84,6 +85,7 @@ export function SettingsScreen() {
       </Section>
       <Section title={s.autoTitle}><AutoSection lang={lang} office={office} chatAuto={chatAuto} /></Section>
       <Section title={shown && folders.length > 1 ? `Obsidian: ${shown.name}` : 'Obsidian'}><VaultSection lang={lang} office={office} /></Section>
+      <Section title={s.ai33Title}><Ai33Section lang={lang} office={office} /></Section>
       <Section title={s.appearance}>
         <div className="grid gap-3">
           <Row title={s.language}>

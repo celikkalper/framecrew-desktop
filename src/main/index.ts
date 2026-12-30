@@ -6,6 +6,7 @@ import { chatToolNames, chatTools, isChatFont, isChatTool, mostChats, type ChatI
 import { lookOf, withPalette } from '../shared/looks';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isRuleChange, type RulesAnswer } from '../shared/rules';
+import type { Ai33Answer } from '../shared/ai33';
 import type { VaultAnswer, VaultChoice } from '../shared/vault';
 import { isLang, strings, type Lang } from '../shared/strings';
 import { AppUpdater, appPage } from './appUpdater';
@@ -22,6 +23,7 @@ import type { AutoApproveAnswer } from '../shared/approvals';
 import { readAutoApprove, saveAutoApprove } from './officeApprovals';
 import { officeFiles } from './officeFiles';
 import { readRules, saveRules } from './officeRules';
+import { ai33KeyPage, readAi33 } from './officeAi33';
 import { chooseVault, readVault } from './officeVault';
 import { showMessage, type MessageOptions } from './messageWindow';
 import { isOlder, latestVersion, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
@@ -581,6 +583,16 @@ function run() {
   ipcMain.handle('autoApprove:save', (event, folder: unknown, on: unknown) => {
     const office = officeOf(event, folder);
     return office !== null && typeof on === 'boolean' && saveAutoApprove(office.ports, on);
+  });
+  ipcMain.handle('ai33:get', (event): Promise<Ai33Answer> | Ai33Answer => {
+    const connection = current();
+    return isOwnPage(event.senderFrame?.url) && connection?.office ? readAi33(connection.folder, connection.office.ports) : { ok: false, problem: 'closed' };
+  });
+  ipcMain.handle('ai33:key', async (event, folder: unknown) => {
+    const office = officeOf(event, folder);
+    const page = office && await ai33KeyPage(office.ports);
+    if (page) await shell.openExternal(page);
+    return Boolean(page);
   });
   ipcMain.handle('vault:get', (event) => {
     const connection = current();
