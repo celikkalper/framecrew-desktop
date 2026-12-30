@@ -19,11 +19,11 @@ export const guide: GuideTopic[] = [
   topic('channel', 'Kanal kurma ya da var olanı ekleme', 'Set up a channel or add one you have', [
     'Yeni kanal için sohbete **Yeni kanal kur** yaz: niş, isim, marka ve ilk fikirler sırayla gelir.',
     'YouTube\'da kanalın varsa **Mevcut kanalı bağla** yaz ve bağlantısını ver.',
-    'Yalnızca Instagram için **Instagram\'ı kur**, TikTok için **TikTok\'u kur** yaz.',
+    'Yalnızca Instagram için **Instagram\'ı kur**, TikTok için **TikTok\'u kur** yaz. Önce nişe bakmak için **Instagram niş araştırması** ya da **TikTok niş araştırması**.',
   ], [
     'For a new channel write **New channel** in the chat: niche, name, brand and the first ideas come one after another.',
     'If you have a channel on YouTube, write **Connect existing channel** and give its link.',
-    'For Instagram alone write **Set up Instagram**, for TikTok **Set up TikTok**.',
+    'For Instagram alone write **Set up Instagram**, for TikTok **Set up TikTok**. To look at the niche first: **Instagram niche research** or **TikTok niche research**.',
   ]),
   topic('video', 'Video yapma', 'Make a video', [
     'Ofis ekranında kanalı seç, sohbete **Yeni video** yaz.',

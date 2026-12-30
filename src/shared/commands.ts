@@ -32,11 +32,15 @@ export const commandGroups: CommandGroup[] = [
   ] },
   { name: { tr: 'Instagram', en: 'Instagram' }, commands: [
     command('instagram', "Instagram'ı kur", 'Set up Instagram', 'Profil, konular, görünüm ve ilk fikirler', 'Profile, themes, look and the first ideas'),
+    command('instagramResearch', 'Instagram niş araştırması', 'Instagram niche research', 'Niş, benzer hesaplar, trendler ve gönderi fikirleri', 'Niche, similar accounts, trends and post ideas'),
+    command('instagramTrends', 'Instagram trendleri', 'Instagram trends', 'Nişinde şu an öne çıkanlar ve yeni fikirler', 'What stands out in your niche now, and new ideas'),
     command('post', 'Yeni gönderi:', 'New post:', 'Kaydırmalı gönderi, tek görsel ya da hikâye; konusunu yaz', 'A carousel, single picture or story; write its topic'),
     command('fromVideo', 'Videodan Instagram', 'Instagram from video', 'Bitmiş videodan gönderi ve hikâyeler', 'Posts and stories from a finished video'),
   ] },
   { name: { tr: 'TikTok', en: 'TikTok' }, commands: [
     command('tiktok', "TikTok'u kur", 'Set up TikTok', 'Profil, konular, görünüm ve ilk fikirler', 'Profile, themes, look and the first ideas'),
+    command('tiktokResearch', 'TikTok niş araştırması', 'TikTok niche research', 'Niş, benzer hesaplar, trendler ve gönderi fikirleri', 'Niche, similar accounts, trends and post ideas'),
+    command('tiktokTrends', 'TikTok trendleri', 'TikTok trends', 'Nişinde şu an öne çıkanlar ve yeni fikirler', 'What stands out in your niche now, and new ideas'),
     command('tiktokPost', 'Yeni TikTok gönderisi:', 'New TikTok post:', 'Kaydırmalı gönderi ya da tek görsel; konusunu yaz', 'A carousel or single picture; write its topic'),
     command('tiktokFromVideo', 'Videodan TikTok', 'TikTok from video', 'Bitmiş videodan kısa videolar ve gönderi', 'Short videos and a post from a finished video'),
   ] },
