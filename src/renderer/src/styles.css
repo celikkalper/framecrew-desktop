@@ -60,6 +60,7 @@
   }
   * { @apply min-w-0 border-border outline-ring/50; }
   body { @apply bg-background text-sm leading-normal text-foreground; letter-spacing: var(--tracking, normal); }
+  .see-through, .see-through body { background: transparent; }
   /* The shadow of a theme, under its cards and buttons. */
   .bg-card.rounded-xl, [data-slot='button']:not([data-variant='ghost'], [data-variant='link']) { box-shadow: var(--raised, none); }
   button, select, [role='button'] { cursor: pointer; }

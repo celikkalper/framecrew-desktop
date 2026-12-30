@@ -5,7 +5,9 @@ import { Ai33Section } from './Ai33Section';
 import { AutoSection } from './AutoSection';
 import { Badge } from './Badge';
 import { Check } from './Check';
+import { GuideSection } from './GuideSection';
 import { LookSection } from './LookSection';
+import { RemovedSection } from './RemovedSection';
 import { RulesSection } from './RulesSection';
 import { VaultSection } from './VaultSection';
 import { useAppState } from './useAppState';
@@ -28,7 +30,7 @@ const Version = ({ value }: { value: string | null }) => (value ? <span classNam
 
 export function SettingsScreen() {
   const state = useAppState();
-  const [tab, setTab] = useState<'app' | 'rules'>('app');
+  const [tab, setTab] = useState<'app' | 'rules' | 'guide'>('app');
   if (!state) return null;
   const { lang, theme, folders, installed, openAtLogin, chatAuto, appVersion, appUpdate, start } = state;
   const s = strings[lang];
@@ -45,9 +47,11 @@ export function SettingsScreen() {
       <div className="flex gap-2 [&_button:not([aria-pressed=true])]:bg-card">
         <Button className="relative" aria-pressed={tab === 'app'} onClick={() => setTab('app')}>{s.general}{tab !== 'app' && <Badge count={updates} label={s.updatesReady(updates)} />}</Button>
         <Button aria-pressed={tab === 'rules'} onClick={() => setTab('rules')}>{s.rules}</Button>
+        <Button aria-pressed={tab === 'guide'} onClick={() => setTab('guide')}>{s.guide}</Button>
       </div>
       {/* Kept while the other tab is shown, so nothing typed is lost. */}
       <div hidden={tab !== 'rules'}><RulesSection lang={lang} office={office} /></div>
+      {tab === 'guide' && <GuideSection lang={lang} />}
       <div className={tab === 'app' ? 'grid gap-3' : 'hidden'}>
       <Section title={s.updates}>
         <div className="grid gap-2">
@@ -80,9 +84,18 @@ export function SettingsScreen() {
         <div className="mt-3 flex flex-wrap gap-2">
           <Button disabled={busy} onClick={() => void act('chooseFolder')}>{s.addFolder}</Button>
           <Button disabled={busy} onClick={() => void act('installOffice')}>{s.installNew}</Button>
+          {shown && <Button variant="ghost" onClick={() => void act('openLog')}>{s.openLog}</Button>}
         </div>
+        {shown && <div className="mt-3 border-t pt-3"><Row title={s.officeScreen}>
+          <Button size="icon-sm" title={s.zoomOut} aria-label={s.zoomOut} onClick={() => void act('zoomOffice', -0.5)}>−</Button>
+          <Button size="icon-sm" title={s.zoomIn} aria-label={s.zoomIn} onClick={() => void act('zoomOffice', 0.5)}>+</Button>
+          <Button onClick={() => void act('zoomOffice', 0)}>{s.zoomReset}</Button>
+          <Button onClick={() => void act('reloadOffice')}>{s.reload}</Button>
+          <Button onClick={() => void act('fullScreen')}>{s.fullScreen}</Button>
+        </Row></div>}
         {folders.length > 1 && <p className="mt-2 text-xs text-muted-foreground">{s.removeHint}</p>}
       </Section>
+      <Section title={shown && folders.length > 1 ? `${s.removedTitle}: ${shown.name}` : s.removedTitle}><RemovedSection lang={lang} office={office} /></Section>
       <Section title={s.autoTitle}><AutoSection lang={lang} office={office} chatAuto={chatAuto} /></Section>
       <Section title={shown && folders.length > 1 ? `Obsidian: ${shown.name}` : 'Obsidian'}><VaultSection lang={lang} office={office} /></Section>
       <Section title={s.ai33Title}><Ai33Section lang={lang} office={office} /></Section>

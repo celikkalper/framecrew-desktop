@@ -1,7 +1,8 @@
 import type { AutoApproveAnswer } from './approvals';
 import type { ChatState } from './chat';
 import type { Look } from './looks';
-import type { Point, Theme, TimeOfDay } from './officeBar';
+import type { Theme, TimeOfDay } from './officeBar';
+import type { RemovedAnswer, RemovedResult } from './removed';
 import type { RuleChange, RulesAnswer } from './rules';
 import type { Lang } from './strings';
 import type { Ai33Answer } from './ai33';
@@ -53,14 +54,14 @@ export interface AppState {
 /** Everything the app's own pages may ask for. The value is checked in the main process. */
 export type Action =
   | 'chooseFolder' | 'installOffice' | 'startOffice' | 'openLog' | 'checkRequirements' | 'getNode' | 'getGit'
-  | 'showFolder' | 'removeFolder' | 'update' | 'setLang' | 'setTheme' | 'setPalette' | 'setFont' | 'openSettings' | 'officesMenu' | 'setOpenAtLogin'
+  | 'showFolder' | 'removeFolder' | 'update' | 'setLang' | 'setTheme' | 'setPalette' | 'setFont' | 'openSettings' | 'reloadOffice' | 'zoomOffice' | 'fullScreen' | 'setOpenAtLogin'
   | 'closeChat' | 'showChat' | 'newChat' | 'openChat' | 'endChat' | 'continueChat' | 'checkTools' | 'toolPage' | 'chatWidth' | 'chatFont' | 'setChatAuto';
 
 /** The narrow bridge of the app's own pages; the office page gets nothing. */
 export interface DesktopBridge {
   getState(): Promise<AppState>;
   onState(listener: (state: AppState) => void): () => void;
-  act(action: Action, value?: string | boolean | number | Point): Promise<void>;
+  act(action: Action, value?: string | boolean | number): Promise<void>;
   /** The rules of the shown office. */
   getRules(): Promise<RulesAnswer>;
   saveRules(change: RuleChange): Promise<'saved' | 'failed' | 'cancelled'>;
@@ -72,6 +73,10 @@ export interface DesktopBridge {
   /** The ai33 key: whether one is saved, and the page in the browser where another one is pasted. */
   getAi33(): Promise<Ai33Answer>;
   changeAi33Key(office: string): Promise<boolean>;
+  /** The channels taken off the shown office. Deleting asks in a window of the main process. */
+  getRemoved(): Promise<RemovedAnswer>;
+  restoreRemoved(office: string, channel: string): Promise<RemovedResult>;
+  deleteRemoved(office: string, channel: string, name: string): Promise<RemovedResult>;
   /** The Obsidian vault of the shown office. A change names the office it is meant for; the folder is picked in a dialog of the main process. */
   getVault(): Promise<VaultAnswer>;
   chooseVault(office: string): Promise<VaultChoice>;

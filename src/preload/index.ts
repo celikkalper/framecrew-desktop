@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AppState, DesktopBridge } from '../shared/appState';
 import type { ChatBridge, ChatOutput } from '../shared/chat';
+import type { MenuBridge, MenuLine } from '../shared/menu';
 import type { MessageBridge } from '../shared/message';
 import { addOfficeBar } from './officeBar';
 
@@ -19,6 +20,9 @@ const bridge: DesktopBridge = {
   saveAutoApprove: (office, on) => ipcRenderer.invoke('autoApprove:save', office, on),
   getAi33: () => ipcRenderer.invoke('ai33:get'),
   changeAi33Key: (office) => ipcRenderer.invoke('ai33:key', office),
+  getRemoved: () => ipcRenderer.invoke('removed:get'),
+  restoreRemoved: (office, channel) => ipcRenderer.invoke('removed:restore', office, channel),
+  deleteRemoved: (office, channel, name) => ipcRenderer.invoke('removed:delete', office, channel, name),
   getVault: () => ipcRenderer.invoke('vault:get'),
   chooseVault: (office) => ipcRenderer.invoke('vault:choose', office),
   leaveVault: (office) => ipcRenderer.invoke('vault:leave', office),
@@ -43,10 +47,22 @@ const message: MessageBridge = {
   answer: (button) => ipcRenderer.send('message:answer', button),
 };
 
+const menu: MenuBridge = {
+  onOpen: (listener) => {
+    const receive = (_event: unknown, lines: MenuLine[]) => listener(lines);
+    ipcRenderer.on('menu:open', receive);
+    ipcRenderer.send('menu:ready');
+    return () => { ipcRenderer.off('menu:open', receive); };
+  },
+  size: (width, height) => ipcRenderer.send('menu:size', width, height),
+  pick: (index) => ipcRenderer.send('menu:pick', index),
+};
+
 // The office page is loaded into the same window. Its scripts get no bridge, only the app's buttons in their top row. The main process checks the caller as well.
 if (/^http:\/\/127\.0\.0\.1:/.test(location.origin)) addOfficeBar();
 else {
   contextBridge.exposeInMainWorld('desktop', bridge);
   if (location.hash === '#chat') contextBridge.exposeInMainWorld('chat', chat);
   if (location.hash === '#message') contextBridge.exposeInMainWorld('message', message);
+  if (location.hash === '#menu') contextBridge.exposeInMainWorld('menu', menu);
 }

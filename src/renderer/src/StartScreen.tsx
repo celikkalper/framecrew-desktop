@@ -32,7 +32,6 @@ export function StartScreen() {
     <main className="grid min-h-screen place-items-center p-6">
       <nav className="fixed top-3 right-3 flex gap-2 [&_[data-variant=outline]]:bg-card">
         <Button className="relative" onClick={() => void act('openSettings')}>{s.settings}<Badge count={updates} label={s.updatesReady(updates)} /></Button>
-        <Button aria-haspopup="menu" onClick={({ currentTarget }) => { const { left, bottom } = currentTarget.getBoundingClientRect(); void act('officesMenu', { x: left, y: bottom + 4 }); }}>{s.offices}</Button>
       </nav>
       <section className="w-full max-w-md rounded-xl border bg-card p-6" aria-live={install ? 'off' : 'polite'}>
         <Logo className={`size-9 ${working ? 'animate-pulse' : ''}`} />

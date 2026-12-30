@@ -7,6 +7,7 @@ import { lookOf, withPalette } from '../shared/looks';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isRuleChange, type RulesAnswer } from '../shared/rules';
 import type { Ai33Answer } from '../shared/ai33';
+import type { RemovedAnswer, RemovedResult } from '../shared/removed';
 import type { VaultAnswer, VaultChoice } from '../shared/vault';
 import { isLang, strings, type Lang } from '../shared/strings';
 import { AppUpdater, appPage } from './appUpdater';
@@ -23,7 +24,9 @@ import type { AutoApproveAnswer } from '../shared/approvals';
 import { readAutoApprove, saveAutoApprove } from './officeApprovals';
 import { officeFiles } from './officeFiles';
 import { readRules, saveRules } from './officeRules';
+import type { MenuEntry } from './menuLayer';
 import { ai33KeyPage, readAi33 } from './officeAi33';
+import { deleteRemoved, readRemoved, restoreRemoved } from './officeRemoved';
 import { chooseVault, readVault } from './officeVault';
 import { showMessage, type MessageOptions } from './messageWindow';
 import { isOlder, latestVersion, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
@@ -116,7 +119,7 @@ function run() {
   });
   const newOffice = () => current()?.approvals.newVersion ?? null;
   const updates = () => waitingUpdates(newOffice(), updater.state);
-  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, files: text().files, settings: text().settings, offices: text().offices }, updates: updates(), updatesLabel: text().updatesReady(updates()), chatOpen: chatShown(), time: time(), look: `${settings.look.palette} ${settings.look.font}` });
+  const officeBar = (): OfficeBar => ({ labels: { chat: text().chat, files: text().files, settings: text().settings }, updates: updates(), updatesLabel: text().updatesReady(updates()), chatOpen: chatShown(), time: time(), look: `${settings.look.palette} ${settings.look.font}` });
   /** To the app's part of the office page; the page itself gets no messages. */
   const toOffice = (channel: 'office:bar' | 'office:lang', value: OfficeBar | Lang) => {
     if (view.showsOffice(view.page.getURL())) view.page.send(channel, value);
@@ -131,7 +134,7 @@ function run() {
     settingsWindow?.setTitle(text().settings);
     toOffice('office:bar', officeBar());
     view.setChat(state.chat.open, settings.chatWidth);
-    for (const page of [view.page, view.chatPage, settingsWindow?.webContents]) if (page && isOwnPage(page.getURL())) page.send('app:state', state);
+    for (const page of [view.page, view.chatPage, view.menu.page, settingsWindow?.webContents]) if (page && isOwnPage(page.getURL())) page.send('app:state', state);
   }
   const setStart = (next: StartState) => { start = next; refresh(); };
   const showStart = async (next: StartState) => { setStart(next); await view.showStart(); refresh(); };
@@ -468,20 +471,15 @@ function run() {
     // On a Mac it is in the menu of the app.
     ...(mac ? [] : [{ type: 'separator' as const }, quitItem()]),
   ];
-  function openMenu(items: MenuItemConstructorOptions[], { x, y }: Point) {
-    const factor = view.page.getZoomFactor();
-    Menu.buildFromTemplate(items).popup({ window: view.window, x: Math.round(x * factor), y: Math.round(y * factor) });
-  }
-  const openOfficesMenu = (at: Point) => openMenu(officesMenu(folderInfo()), at);
-
   /** The finished videos and the channels of the shown office, to open their folders in Explorer or Finder. */
   async function openFilesMenu(at: Point) {
     const office = current()?.folder;
     if (!office) return;
     const { channels, videos } = await officeFiles(office);
-    const item = ({ name, folder }: { name: string; folder: string }): MenuItemConstructorOptions => ({ label: name.replaceAll('&', '&&'), click: () => void shell.openPath(folder) });
-    const part = (title: string, none: string, folders: typeof channels): MenuItemConstructorOptions[] => [{ label: title, enabled: false }, ...(folders.length ? folders.map(item) : [{ label: none, enabled: false }]), { type: 'separator' }];
-    openMenu([...part(text().lastVideos, text().noVideos, videos), ...part(text().channels, text().noChannels, channels), item({ name: text().officeFolder, folder: office })], at);
+    const item = ({ name, folder }: { name: string; folder: string }): MenuEntry => ({ kind: 'item', label: name, click: () => void shell.openPath(folder) });
+    const part = (label: string, none: string, folders: typeof channels): MenuEntry[] => [{ kind: 'title', label }, ...(folders.length ? folders.map(item) : [{ kind: 'item' as const, label: none, disabled: true }]), { kind: 'line' }];
+    const factor = view.page.getZoomFactor();
+    view.menu.show([...part(text().lastVideos, text().noVideos, videos), ...part(text().channels, text().noChannels, channels), item({ name: text().officeFolder, folder: office })], { x: at.x * factor, y: at.y * factor }, view.page);
   }
 
   /** Mostly not visible, since the same buttons are in the page; it carries the shortcuts, and is shown when they could not be placed. */
@@ -518,7 +516,9 @@ function run() {
     showFolder: (value) => (isListed(value) ? showFolder(value) : undefined),
     removeFolder: (value) => (isListed(value) ? removeFolder(value) : undefined),
     openSettings,
-    officesMenu: (value) => (isPoint(value) ? openOfficesMenu(value) : undefined),
+    reloadOffice: () => view.page.reload(),
+    zoomOffice: (value) => { if (value === 0 || value === 0.5 || value === -0.5) zoom(value); },
+    fullScreen: () => { view.bringForward(); view.window.setFullScreen(!view.window.isFullScreen()); },
     // The office on the window changes with it, as with the switch it had in its top row.
     setLang: async (value) => {
       if (!isLang(value)) return;
@@ -594,6 +594,21 @@ function run() {
     if (page) await shell.openExternal(page);
     return Boolean(page);
   });
+  ipcMain.handle('removed:get', (event): Promise<RemovedAnswer> | RemovedAnswer => {
+    const connection = current();
+    return isOwnPage(event.senderFrame?.url) && connection?.office ? readRemoved(connection.folder, connection.office.ports) : { ok: false, problem: 'closed' };
+  });
+  ipcMain.handle('removed:restore', (event, folder: unknown, slug: unknown): Promise<RemovedResult> | RemovedResult => {
+    const office = officeOf(event, folder);
+    return office && typeof slug === 'string' && slug ? restoreRemoved(office.ports, slug) : 'failed';
+  });
+  ipcMain.handle('removed:delete', async (event, folder: unknown, slug: unknown, name: unknown): Promise<RemovedResult> => {
+    if (!officeOf(event, folder) || typeof slug !== 'string' || !slug || typeof name !== 'string') return 'failed';
+    const { response } = await tell({ type: 'warning', message: text().removedDeleteAsk(name.slice(0, 80)), detail: text().removedDeleteText, buttons: [text().removedDelete, text().cancel], defaultId: 1, cancelId: 1 });
+    if (response !== 0) return 'cancelled';
+    const office = officeOf(event, folder);
+    return office ? deleteRemoved(office.ports, slug) : 'failed';
+  });
   ipcMain.handle('vault:get', (event) => {
     const connection = current();
     return isOwnPage(event.senderFrame?.url) && connection?.office ? readVault(connection.folder, connection.office.ports) : noVault;
@@ -630,7 +645,7 @@ function run() {
 
   // From the app's own part of the office page. It can only press the app's buttons.
   const fromOffice = ({ sender, senderFrame }: IpcMainEvent | IpcMainInvokeEvent) => sender === view.page && senderFrame?.parent === null && view.showsOffice(senderFrame.url);
-  const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, files: (at) => void openFilesMenu(at), settings: openSettings, offices: openOfficesMenu };
+  const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, files: (at) => void openFilesMenu(at), settings: openSettings };
   ipcMain.handle('office:bar', (event) => (fromOffice(event) ? officeBar() : null));
   ipcMain.on('office:channel', (event, name: unknown) => {
     if (!fromOffice(event) || typeof name !== 'string') return;
@@ -651,10 +666,10 @@ function run() {
   ipcMain.on('chat:input', (event, session: unknown, data: unknown) => { if (fromChat(event)) chats.input(session, data); });
   ipcMain.on('chat:channel', (event, session: unknown, named: unknown) => { if (fromChat(event)) chats.setChannel(session, named); });
   ipcMain.on('chat:resize', (event, session: unknown, columns: unknown, rows: unknown) => { if (fromChat(event)) chats.resize(session, columns, rows); });
-  view.chatPage.on('context-menu', (_event, { selectionText }) => Menu.buildFromTemplate([
-    { label: text().copy, enabled: selectionText !== '', click: () => view.chatPage.copy() },
-    { label: text().paste, click: () => view.chatPage.paste() },
-  ]).popup({ window: view.window }));
+  view.chatPage.on('context-menu', (_event, { selectionText, x, y }) => view.menu.show([
+    { kind: 'item', label: text().copy, disabled: selectionText === '', click: () => view.chatPage.copy() },
+    { kind: 'item', label: text().paste, click: () => view.chatPage.paste() },
+  ], { x: x + view.chatLeft, y }, view.chatPage));
 
   view.window.on('close', (event) => {
     if (quitting) return;

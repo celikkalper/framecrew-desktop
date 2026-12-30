@@ -1,5 +1,6 @@
 import { BaseWindow, WebContentsView } from 'electron';
 import { isAddressOf } from './addresses';
+import { MenuLayer } from './menuLayer';
 import { mac } from './platform';
 import { bringForward, isOwnPage, limitPage, loadPage, ownPage, pagePreferences, windowLook } from './pages';
 
@@ -21,6 +22,8 @@ export class OfficeWindow {
   readonly window: BaseWindow;
   private readonly office = new WebContentsView({ webPreferences: pagePreferences });
   private readonly side = new WebContentsView({ webPreferences: pagePreferences });
+  /** Menus over both parts. */
+  readonly menu: MenuLayer;
   /** The part the user worked in last; it gets the keyboard back with the window. */
   private active = this.office;
   /** The office on the window; null while the start screen is shown. */
@@ -32,6 +35,7 @@ export class OfficeWindow {
 
   constructor({ hidden }: { hidden: boolean }) {
     this.window = new BaseWindow({ ...windowLook, width: 1440, height: 900, minWidth: 640, minHeight: 600, show: false });
+    this.menu = new MenuLayer(this.window);
     this.side.setVisible(false);
     for (const view of [this.office, this.side]) {
       view.setBackgroundColor(windowLook.backgroundColor);
@@ -62,6 +66,8 @@ export class OfficeWindow {
 
   get page() { return this.office.webContents; }
   get chatPage() { return this.side.webContents; }
+  /** Where the chat begins in the window. */
+  get chatLeft() { return this.side.getBounds().x; }
 
   private showMenuBar(visible: boolean) {
     this.menuBar = visible;

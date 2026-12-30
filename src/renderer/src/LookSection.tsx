@@ -12,7 +12,7 @@ export function LookSection({ lang, look, time }: Pick<AppState, 'lang' | 'look'
     <div className="grid gap-2">
       <label className="flex items-center justify-between gap-2 text-[13px] font-medium">{s.font}
         <select value={look.font} onChange={(event) => void act('setFont', event.target.value)} className="h-8 rounded-md border bg-accent px-2 text-[13px] font-semibold">
-          {fonts.map(({ id, name, family }) => <option key={id} value={id} className="bg-[Canvas] text-[CanvasText]" style={{ fontFamily: family }}>{name}</option>)}
+          {fonts.map(({ id, name, family }) => <option key={id} value={id} className="bg-card text-foreground" style={{ fontFamily: family }}>{name}</option>)}
         </select>
       </label>
       {([[s.palette, seeds], [s.themes, themes]] as const).map(([title, group]) => (
