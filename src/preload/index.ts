@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AppState, DesktopBridge } from '../shared/appState';
 import type { ChatBridge, ChatOutput } from '../shared/chat';
+import type { MessageBridge } from '../shared/message';
 import { addOfficeBar } from './officeBar';
 
 const bridge: DesktopBridge = {
@@ -34,9 +35,16 @@ const chat: ChatBridge = {
   },
 };
 
+const message: MessageBridge = {
+  get: () => ipcRenderer.invoke('message:get'),
+  height: (pixels) => ipcRenderer.send('message:height', pixels),
+  answer: (button) => ipcRenderer.send('message:answer', button),
+};
+
 // The office page is loaded into the same window. Its scripts get no bridge, only the app's buttons in their top row. The main process checks the caller as well.
 if (/^http:\/\/127\.0\.0\.1:/.test(location.origin)) addOfficeBar();
 else {
   contextBridge.exposeInMainWorld('desktop', bridge);
   if (location.hash === '#chat') contextBridge.exposeInMainWorld('chat', chat);
+  if (location.hash === '#message') contextBridge.exposeInMainWorld('message', message);
 }

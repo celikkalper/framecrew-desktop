@@ -1,4 +1,4 @@
-import { Menu, Notification, app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type MessageBoxOptions, type OpenDialogOptions } from 'electron';
+import { Menu, Notification, app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type OpenDialogOptions } from 'electron';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { waitingUpdates, type Action, type AppState, type FolderInfo, type Requirements, type StartState } from '../shared/appState';
@@ -23,6 +23,7 @@ import { readAutoApprove, saveAutoApprove } from './officeApprovals';
 import { officeFiles } from './officeFiles';
 import { readRules, saveRules } from './officeRules';
 import { chooseVault, readVault } from './officeVault';
+import { showMessage, type MessageOptions } from './messageWindow';
 import { isOlder, latestVersion, oldestOffice, renderingIn, updateOffice, versionOf } from './officeUpdater';
 import { OfficeWindow } from './officeWindow';
 import { bringForward, createWindow, isOwnPage, loadPage, ownPage, limitPermissions } from './pages';
@@ -135,7 +136,7 @@ function run() {
   const progress = (line: string) => setStart({ ...start, progress: line });
 
   const front = () => (settingsWindow?.isFocused() ? settingsWindow : view.window);
-  const tell = (options: MessageBoxOptions) => dialog.showMessageBox(front(), { noLink: true, ...options });
+  const tell = (options: MessageOptions, above = front()) => showMessage(above, options, text().ok);
   const pickFolder = async (options: OpenDialogOptions) => (await dialog.showOpenDialog(front(), { properties: ['openDirectory'], ...options })).filePaths[0];
 
   function connect(folder: string): OfficeConnection {
@@ -436,10 +437,10 @@ function run() {
         return leave();
       }
       view.bringForward();
-      const { response } = await dialog.showMessageBox(view.window, {
+      const { response } = await tell({
         type: 'question', title: text().quitTitle, message: text().quitQuestion, detail: text().quitText(listed(work)),
-        buttons: [text().keepOffice, text().closeOffice, text().cancel], defaultId: 0, cancelId: 2, noLink: true,
-      });
+        buttons: [text().keepOffice, text().closeOffice, text().cancel], defaultId: 0, cancelId: 2,
+      }, view.window);
       if (response === 2) return;
       if (response === 1) await Promise.all(offices.map(({ office }) => (office ? closeOffice(office.ports, true) : null)));
       await leave();
