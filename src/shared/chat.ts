@@ -1,3 +1,5 @@
+import type { Side } from './commands';
+
 /** The AI tools that can run in the chat panel. Their own programs do the work and the sign-in; the app only shows them. */
 export const chatTools = ['claude', 'antigravity'] as const;
 export type ChatTool = (typeof chatTools)[number];
@@ -34,7 +36,7 @@ export interface ChatToolState {
   /** The office's own tools have arrived in this chat. A first message before that starts work the office knows nothing about. */
   connected: boolean;
 }
-export interface ChatState { /** The channel that is open on the office screen. */ channel: string | null; open: boolean; tool: ChatTool; font: number; tools: ChatToolState[] }
+export interface ChatState { /** The channel that is open on the office screen. */ channel: string | null; /** And what of it: YouTube, Instagram or TikTok. */ side: Side; open: boolean; tool: ChatTool; font: number; tools: ChatToolState[] }
 /** Size of the letters in the chat, in pixels. */
 export const chatFont = { min: 10, normal: 13, max: 22 };
 export const isChatFont = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= chatFont.min && Number(value) <= chatFont.max;

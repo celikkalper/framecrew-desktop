@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { channelIn, commandGroups, forCard, forChannel, goOn, mainCommands, setupOffice, withCommand } from '../src/shared/commands';
+import { channelIn, commandGroups, forCard, forChannel, goOn, groupsFor, mainCommands, mainFor, setupOffice, sideFrom, withCommand } from '../src/shared/commands';
 
 const all = [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)];
 const of = (id: string) => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].find((known) => known.id === id)!;
@@ -35,6 +35,24 @@ it('has every command once, with words in both languages', () => {
   for (const lang of ['tr', 'en'] as const) expect(new Set(all.map(({ text }) => text[lang])).size).toBe(all.length);
   for (const { meaning } of all) expect(meaning.tr && meaning.en).toBeTruthy();
   for (const main of mainCommands) expect(all).toContain(main);
+});
+
+it('shows only what fits the side that is open in the office', () => {
+  const ids = (told: unknown) => groupsFor(sideFrom(told)).flatMap(({ commands }) => commands.map(({ id }) => id));
+  const main = (told: unknown) => mainFor(sideFrom(told)).map(({ id }) => id);
+  // An older office tells nothing, and keeps all of it.
+  for (const nothing of [undefined, '', 'cooking', 5]) { expect(ids(nothing)).toHaveLength(all.length - 2); expect(main(nothing)).toEqual(['video', 'short', 'goOn']); }
+  expect(ids('youtube videos').join()).not.toMatch(/instagram|tiktok|post|fromVideo/);
+  expect(ids('youtube videos')).toEqual(expect.arrayContaining(['video', 'newChannel', 'youtube', 'palette', 'settings']));
+  expect(ids('instagram videos')).toContain('fromVideo');
+  expect(ids('instagram')).not.toContain('fromVideo');
+  expect(main('instagram')).toEqual(['post', 'short', 'goOn']);
+  expect(main('tiktok videos')).toEqual(['tiktokPost', 'short', 'goOn']);
+  expect(main('instagram tiktok')).toEqual(['instagram', 'tiktok', 'goOn']);
+  for (const lang of ['tr', 'en'] as const) {
+    const words = groupsFor(sideFrom('instagram tiktok')).flatMap(({ name, commands }) => [name[lang], ...commands.flatMap(({ text, meaning }) => [text[lang], meaning[lang]])]).join(' ');
+    expect(words).not.toMatch(/youtube|shorts|kanal|channel/i);
+  }
 });
 
 // The office lies next to this repository where both are developed.

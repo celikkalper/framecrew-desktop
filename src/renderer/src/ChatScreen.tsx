@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { forCard } from '../../shared/commands';
+import { forCard, sideFrom } from '../../shared/commands';
 import { chatToolNames, mostChats, type ChatInfo, type ChatToolState } from '../../shared/chat';
 import { terminalOf } from '../../shared/looks';
 import { strings, type Lang } from '../../shared/strings';
@@ -60,6 +60,9 @@ function Welcome({ tool, lang }: { tool: ChatToolState; lang: Lang }) {
     </div>
   );
 }
+
+/** A chat begun on the card of another channel than the open one: nothing is known of its side, so it has all commands. */
+const everything = sideFrom(null);
 
 /** The frame blinks while a chat waits for the user, as on the office's channel cards. */
 const waitingClass = 'data-waiting:animate-waiting data-waiting:border-primary data-waiting:ring-2 data-waiting:ring-primary';
@@ -130,7 +133,7 @@ export function ChatScreen() {
         {hasTabs(tool) && <ChatTabs tool={tool} lang={lang} />}
         {tool.session === null ? <Welcome tool={tool} lang={lang} /> : <>
           <div className="flex-1 overflow-hidden bg-(--terminal) py-2 pl-2" style={{ '--terminal': terminalOf(state.look.palette).background } as CSSProperties}><ChatTerminal palette={state.look.palette} key={tool.session} ref={terminal} session={tool.session} label={chatToolNames[tool.id]} font={chat.font} /></div>
-          {tool.running && <ChatBox key={tool.session} tool={tool} channel={own ?? chat.channel} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.session] ?? (own ? forCard(own, lang) : '')} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.session!]: text }))} />}
+          {tool.running && <ChatBox key={tool.session} tool={tool} channel={own ?? chat.channel} side={own && own !== chat.channel ? everything : chat.side} lang={lang} font={chat.font} terminal={terminal} draft={drafts[tool.session] ?? (own ? forCard(own, lang) : '')} onDraft={(text) => setDrafts((all) => ({ ...all, [tool.session!]: text }))} />}
           {!tool.running && <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-card p-2.5"><p className="text-[13px]">{s.chatEnded}</p><Begin tool={tool} lang={lang} /></div>}
         </>}
       </main>

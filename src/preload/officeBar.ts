@@ -112,17 +112,18 @@ export function addOfficeBar() {
   ipcRenderer.on('office:lang', (_event, lang: Lang) => {
     [...(languageSwitch()?.querySelectorAll('button') ?? [])].find((button) => button.textContent === lang.toUpperCase())?.click();
   });
-  /** The open channel, which the commands of the chat then name. */
-  let channel: string | undefined;
+  /** The open channel, which the commands of the chat then name, and its open side, which decides what commands there are. */
+  let told: string | undefined;
   const tellChannel = () => {
-    const next = document.documentElement?.dataset.channel ?? '';
-    if (next !== channel) ipcRenderer.send('office:channel', channel = next);
+    const { channel = '', places = '' } = document.documentElement?.dataset ?? {};
+    const next = `${places}|${channel}`;
+    if (next !== told) { told = next; ipcRenderer.send('office:channel', channel, places); }
   };
   window.addEventListener('DOMContentLoaded', () => {
     // From office 1.39 on, each channel's card has a button for a chat, shown only where there is one.
     document.documentElement.dataset.desktop = '';
     tellChannel();
-    new MutationObserver(tellChannel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-channel'] });
+    new MutationObserver(tellChannel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-channel', 'data-places'] });
   });
   document.addEventListener('click', (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>('button[data-chat]') : null;

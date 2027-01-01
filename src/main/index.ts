@@ -2,6 +2,7 @@ import { Menu, Notification, app, dialog, ipcMain, shell, type BrowserWindow, ty
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { waitingUpdates, type Action, type AppState, type FolderInfo, type Requirements, type StartState } from '../shared/appState';
+import { sideFrom } from '../shared/commands';
 import { chatToolNames, chatTools, isChatFont, isChatTool, mostChats, type ChatInfo, type ChatState, type ChatTool } from '../shared/chat';
 import { lookOf, withPalette } from '../shared/looks';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
@@ -94,13 +95,14 @@ function run() {
   const chats = new ChatSessions({ onOutput: (output) => { if (!quitting) view.chatPage.send('chat:output', output); }, onChange: () => refresh() });
   /** The channel that is open on the office screen. */
   let channel: string | null = null;
+  let side = sideFrom(null);
   let programs = new Map<ChatTool, string | null>();
   const lookForTools = () => { programs = new Map(chatTools.map((tool) => [tool, findTool(tool)])); };
   /** The chat belongs to the shown office, so it is not there while none is chosen or a new one is being set up. */
   const chatShown = () => settings.chatOpen && current() !== null && !['choose', 'installing', 'preparing'].includes(start.phase);
   const infoOf = ({ id, number, channel: named, own, running, quiet, asks }: ChatInfo, waits: boolean): ChatInfo => ({ id, number, channel: named, own, running, quiet, asks: asks || waits });
   const chatState = (): ChatState => ({
-    channel, open: chatShown(), tool: settings.chatTool, font: settings.chatFont,
+    channel, side, open: chatShown(), tool: settings.chatTool, font: settings.chatFont,
     tools: chatTools.map((id) => {
       const folder = current()?.folder;
       const session = folder ? chats.of(folder, id) : null;
@@ -648,8 +650,9 @@ function run() {
   const openLook = (at: Point) => { const factor = view.page.getZoomFactor(); view.look.show([], { x: at.x * factor, y: at.y * factor }, view.page); };
   const presses: Record<BarButton, (at: Point) => void> = { chat: toggleChat, files: (at) => void openFilesMenu(at), look: openLook, settings: openSettings };
   ipcMain.handle('office:bar', (event) => (fromOffice(event) ? officeBar() : null));
-  ipcMain.on('office:channel', (event, name: unknown) => {
+  ipcMain.on('office:channel', (event, name: unknown, told: unknown) => {
     if (!fromOffice(event) || typeof name !== 'string') return;
+    side = sideFrom(told);
     channel = name.slice(0, 80) || null;
     const folder = current()?.folder;
     if (folder && channel) chats.follow(folder, channel);

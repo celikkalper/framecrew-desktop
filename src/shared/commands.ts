@@ -1,6 +1,9 @@
 import type { Lang } from './strings';
 
 /** What the office understands in the chat (the "Commands" table of its CLAUDE.md), as buttons. A text that ends with a colon waits for the user's own words. */
+/** Where a channel publishes, as the office screen has it open. */
+export const places = ['youtube', 'instagram', 'tiktok'] as const;
+export type Place = (typeof places)[number];
 export interface Command { id: string; text: Record<Lang, string>; meaning: Record<Lang, string> }
 export interface CommandGroup { name: Record<Lang, string>; commands: Command[] }
 
@@ -8,8 +11,14 @@ const command = (id: string, tr: string, en: string, trMeaning: string, enMeanin
 
 export const setupOffice = command('setup', 'Ofisi kur', 'Set up office', 'Ajanları ve ayarları hazırlar', 'Prepares the agents and the settings');
 export const goOn = command('goOn', 'Devam et', 'Continue', 'Kaldığı yerden sürdürür', 'Goes on where it stopped');
+/** What to do with a Place alone; everything else fits all of them. */
+const placeOf: Record<string, Place> = {
+  ...Object.fromEntries(['video', 'script', 'shorts', 'study', 'results', 'newChannel', 'oldChannel', 'analysis', 'document', 'plan', 'youtube'].map((id) => [id, 'youtube' as const])),
+  ...Object.fromEntries(['instagram', 'instagramResearch', 'instagramTrends', 'post', 'fromVideo', 'instagramAccount'].map((id) => [id, 'instagram' as const])),
+  ...Object.fromEntries(['tiktok', 'tiktokResearch', 'tiktokTrends', 'tiktokPost', 'tiktokFromVideo', 'tiktokAccount'].map((id) => [id, 'tiktok' as const])),
+};
 const video = command('video', 'Yeni video', 'New video', 'Fikirden yükleme paketine kadar', 'From the idea to the upload package');
-const short = command('short', 'Yeni kısa video:', 'New short:', 'Shorts, Reels ya da TikTok için dikey video; konusunu yaz', 'A vertical video for Shorts, Reels or TikTok; write its topic');
+const short = command('short', 'Yeni kısa video:', 'New short:', 'Konudan paylaşmaya hazır dikey videoya; konusunu yaz', 'From a topic to a vertical video, ready to post; write its topic');
 
 export const commandGroups: CommandGroup[] = [
   { name: { tr: 'Video', en: 'Video' }, commands: [
@@ -23,12 +32,12 @@ export const commandGroups: CommandGroup[] = [
     command('newChannel', 'Yeni kanal kur', 'New channel', 'Niş, isim, marka ve ilk video planı', 'Niche, name, brand and the first video plan'),
     command('oldChannel', 'Mevcut kanalı bağla', 'Connect existing channel', 'Var olan kanalını inceler, dosyalarını çıkarır', 'Reviews a channel you have and writes its files'),
     command('analysis', 'Kanal analizi', 'Channel analysis', 'Pazar ve rakip araştırması', 'Research of the market and the competitors'),
-    command('palette', 'Palet:', 'Palette:', 'Kanalın renkleri; Color Hunt linki ya da renk kodları yaz', "The channel's colours; add a Color Hunt link or colour codes"),
     command('document', 'Hazır doküman ekle', 'Add existing document', 'Elindeki planı kanal dosyalarına böler', 'Splits a plan you have into the channel files'),
   ] },
-  { name: { tr: 'Plan', en: 'Plan' }, commands: [
+  { name: { tr: 'Plan ve görünüm', en: 'Plan and look' }, commands: [
     command('plan', 'Kanal planı', 'Channel plan', 'Boş yayın günlerine fikir yerleştirir', 'Puts ideas on the free publish days'),
     command('calendar', 'Takvimi doldur', 'Fill the calendar', 'Plandaki tarihleri takvime alır', 'Brings the dates of the plan into the calendar'),
+    command('palette', 'Palet:', 'Palette:', 'Renkleri belirler; Color Hunt linki ya da renk kodları yaz', 'Sets the colours; add a Color Hunt link or colour codes'),
   ] },
   { name: { tr: 'Instagram', en: 'Instagram' }, commands: [
     command('instagram', "Instagram'ı kur", 'Set up Instagram', 'Profil, konular, görünüm ve ilk fikirler', 'Profile, themes, look and the first ideas'),
@@ -56,8 +65,28 @@ export const commandGroups: CommandGroup[] = [
   ] },
 ];
 
+/** What the office page tells: "instagram videos" is the Instagram side of a channel that also has videos. An older office tells nothing. */
+export interface Side { places: Place[]; videos: boolean }
+export const sideFrom = (told: unknown): Side => {
+  const words = typeof told === 'string' ? told.split(' ') : [];
+  return { places: places.filter((place) => words.includes(place)), videos: words.includes('videos') || words.includes('youtube') };
+};
+
+const fits = ({ places: open, videos }: Side, { id }: Command) => {
+  const place = placeOf[id];
+  return !open.length || !place || (open.includes(place) && (videos || !/fromVideo/i.test(id)));
+};
+/** The list for what is open on the screen; without that all of it. */
+export const groupsFor = (side: Side): CommandGroup[] => commandGroups.map((group) => ({ ...group, commands: group.commands.filter((one) => fits(side, one)) })).filter(({ commands }) => commands.length);
+
 /** Always in sight; the rest is in the list. */
 export const mainCommands = [video, short, goOn];
+const byId = (id: string) => commandGroups.flatMap(({ commands }) => commands).find((one) => one.id === id)!;
+export const mainFor = ({ places: open }: Side): Command[] => {
+  if (!open.length || open.includes('youtube')) return mainCommands;
+  // Both of them open at once means that there is no profile yet.
+  return open.length > 1 ? [byId('instagram'), byId('tiktok'), goOn] : [byId(open[0] === 'tiktok' ? 'tiktokPost' : 'post'), short, goOn];
+};
 
 /** These are about the office, all channels, a new channel or the job that runs. */
 const general = new Set(['setup', 'goOn', 'newChannel', 'oldChannel', 'calendar', 'phone', 'settings', 'back']);

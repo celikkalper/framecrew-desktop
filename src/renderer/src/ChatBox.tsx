@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { chatFont, type ChatToolState } from '../../shared/chat';
-import { channelIn, commandGroups, forChannel, goOn, mainCommands, setupOffice, withCommand, type Command } from '../../shared/commands';
+import { channelIn, forChannel, goOn, groupsFor, mainFor, setupOffice, withCommand, type Command, type Side } from '../../shared/commands';
 import { strings, type Lang } from '../../shared/strings';
 import { officeThere, startsWork } from './chatSend';
 import type { ToolHandle } from './ChatTerminal';
@@ -10,14 +10,14 @@ import { Button } from '@/components/ui/button';
 type Key = Parameters<ToolHandle['press']>[0];
 const keys: Record<string, Key> = { ArrowUp: 'up', ArrowDown: 'down', Enter: 'enter', Escape: 'escape' };
 
-/** All commands of the office in groups. Choosing one only writes it into the box. */
-function CommandList({ lang, onChoose }: { lang: Lang; onChoose(command: Command): void }) {
+/** The commands for what is open in the office, in groups. Choosing one only writes it into the box. */
+function CommandList({ side, lang, onChoose }: { side: Side; lang: Lang; onChoose(command: Command): void }) {
   const s = strings[lang];
   return (
     <section id="chat-commands" aria-label={s.allCommands} className="mb-2 max-h-[min(24rem,45vh)] overflow-auto rounded-md bg-cell p-2.5">
       <p className="mb-2 text-[13px] text-muted-foreground">{s.allCommandsHint}</p>
       <div className="grid gap-3">
-        {commandGroups.map(({ name, commands }) => (
+        {groupsFor(side).map(({ name, commands }) => (
           <div key={name.en} role="group" aria-label={name[lang]}>
             <h2 className="mb-1 text-[13px] font-semibold">{name[lang]}</h2>
             <ul className="grid gap-1">
@@ -38,8 +38,8 @@ function CommandList({ lang, onChoose }: { lang: Lang; onChoose(command: Command
 }
 
 /** An ordinary box to write in, under the tool's own screen. */
-export function ChatBox({ tool, channel, lang, font, terminal, draft, onDraft }: {
-  tool: ChatToolState; channel: string | null; lang: Lang; font: number; terminal: RefObject<ToolHandle | null>; draft: string; onDraft(text: string): void;
+export function ChatBox({ tool, channel, side, lang, font, terminal, draft, onDraft }: {
+  tool: ChatToolState; channel: string | null; side: Side; lang: Lang; font: number; terminal: RefObject<ToolHandle | null>; draft: string; onDraft(text: string): void;
 }) {
   const s = strings[lang];
   const box = useRef<HTMLTextAreaElement>(null);
@@ -107,7 +107,7 @@ export function ChatBox({ tool, channel, lang, font, terminal, draft, onDraft }:
 
   return (
     <div ref={whole} className="border-t bg-card p-2" onKeyDownCapture={(event) => { if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(null); box.current?.focus(); } }}>
-      {open === 'commands' && <CommandList lang={lang} onChoose={choose} />}
+      {open === 'commands' && <CommandList side={side} lang={lang} onChoose={choose} />}
       {open === 'help' && (
         <section id="chat-help" aria-label={s.chatHelp} className="mb-2 max-h-56 overflow-auto rounded-md bg-cell p-2.5 text-[13px]">
           <ul className="grid gap-1.5">
@@ -116,7 +116,7 @@ export function ChatBox({ tool, channel, lang, font, terminal, draft, onDraft }:
         </section>
       )}
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
-        {(tool.setup === 'chat' ? [setupOffice, goOn] : mainCommands).map((command) => <Button key={command.id} onClick={() => choose(command)}>{command.text[lang].replace(/:$/, '')}</Button>)}
+        {(tool.setup === 'chat' ? [setupOffice, goOn] : mainFor(side)).map((command) => <Button key={command.id} onClick={() => choose(command)}>{command.text[lang].replace(/:$/, '')}</Button>)}
         <Button aria-expanded={open === 'commands'} aria-controls={open === 'commands' ? 'chat-commands' : undefined} onClick={() => setOpen(open === 'commands' ? null : 'commands')}>
           {s.allCommands}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-3.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
