@@ -68,7 +68,9 @@ export function ChatBox({ tool, channel, side, lang, font, terminal, draft, onDr
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, [open]);
-  useEffect(() => { const next = forChannel(draft, channel, lang); if (!sending && next !== draft) onDraft(next); }, [channel]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** '' when the office shows that no channel is chosen; the calendar and the statistics leave it as it was. */
+  const chosen = channel ?? (side.places.length ? '' : null);
+  useEffect(() => { const next = forChannel(draft, chosen, lang); if (!sending && next !== draft) onDraft(next); }, [chosen]); // eslint-disable-line react-hooks/exhaustive-deps
   const typed = useRef<string | null>(null);
   // After a text that was not typed here, such as a command from a button, the cursor belongs to its end.
   useEffect(() => { if (typed.current !== draft) box.current?.setSelectionRange(draft.length, draft.length); }, [draft]);

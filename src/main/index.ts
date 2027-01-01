@@ -655,7 +655,8 @@ function run() {
     side = sideFrom(told);
     channel = name.slice(0, 80) || null;
     const folder = current()?.folder;
-    if (folder && channel) chats.follow(folder, channel);
+    // The calendar and the statistics tell of no place: what was open before them still counts.
+    if (folder && (channel || side.places.length)) chats.follow(folder, channel);
     refresh();
   });
   ipcMain.on('office:chat', (event, name: unknown) => { if (fromOffice(event) && typeof name === 'string' && name) void chatFor(name.slice(0, 80)); });

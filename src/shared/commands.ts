@@ -105,8 +105,8 @@ export const forCard = (channel: string, lang: Lang) => `${tagOf(channel, lang).
 /** The channel that a text names this way. */
 export const channelIn = (text: string) => /\((?:kanal|channel): ([^()]+)\)/.exec(text)?.[1]?.trim() ?? null;
 
-/** Another channel was opened on the screen: a command that waits in the box is now for that one. */
-export const forChannel = (draft: string, channel: string | null, lang: Lang) => (channel ? draft.replace(tag, (old) => (old.startsWith(' ') ? tagOf(channel, lang) : tagOf(channel, lang).trim())) : draft);
+/** Another channel was opened on the screen: a command that waits in the box is now for that one, and with '' for none. */
+export const forChannel = (draft: string, channel: string | null, lang: Lang) => (channel === '' ? draft.replace(tag, '') : channel ? draft.replace(tag, (old) => (old.startsWith(' ') ? tagOf(channel, lang) : tagOf(channel, lang).trim())) : draft);
 
 /** The draft with this command in front: it takes the place of another command, and the user's own words stay. */
 export function withCommand(draft: string, { id, text }: Command, lang: Lang, channel: string | null = null): string {

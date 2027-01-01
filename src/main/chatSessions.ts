@@ -106,8 +106,8 @@ export class ChatSessions {
     this.sessions = this.sessions.filter((one) => one !== session);
   }
 
-  /** Another channel was opened on the office screen: a shown chat without a first message is for that one. */
-  follow(folder: string, channel: string) {
+  /** Another channel, or none, was opened on the office screen: a shown chat without a first message is for that one. */
+  follow(folder: string, channel: string | null) {
     for (const session of this.running(folder)) if (session.fresh && this.of(folder, session.tool) === session) session.channel = channel;
   }
 
@@ -149,8 +149,8 @@ export class ChatSessions {
     const session = this.sessions.find((one) => one.id === id && one.running);
     if (!session || typeof data !== 'string') return;
     session.written ||= isText(data);
-    // From its first message on, a chat keeps its channel whatever is opened on the screen.
-    if (session.written && data.includes('\r')) { session.written = false; if (session.channel) session.fresh = false; }
+    // From its first message on, a chat keeps its channel, or has none, whatever is opened on the screen. Only its job says otherwise.
+    if (session.written && data.includes('\r')) { session.written = false; session.fresh = false; }
     session.pty.write(data);
   }
 

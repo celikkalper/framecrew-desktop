@@ -172,6 +172,14 @@ it.runIf(process.platform === 'win32')('names a chat after the open channel unti
   sessions.input(one.id, 'selam'); sessions.input(one.id, '\r');
   sessions.follow(dir, 'Nutmeg & Nest');
   expect([one.channel, two.channel]).toEqual(['Hadalscope', 'Tallow']);
+  // Without a channel it stays so after its first message, until a job gives it one.
+  const none = start(null);
+  sessions.follow(dir, 'Tallow'); sessions.follow(dir, null);
+  sessions.input(none.id, 'yeni profil'); sessions.input(none.id, '\r');
+  sessions.follow(dir, 'Tallow');
+  expect(none.channel).toBe(null);
+  sessions.meet(dir, [{ id: 'n', platform: 'antigravity', chat: none.token }], [{ job: 'j0', client: 'n', channel: 'Coffee' }]);
+  expect(none.channel).toBe('Coffee');
   // One begun on a channel's card is for that channel.
   const card = start('Ground Why', true);
   sessions.follow(dir, 'Tallow');

@@ -27,6 +27,7 @@ it('names the channel that is open on the screen', () => {
   expect(withCommand('', of('newChannel'), 'tr', 'Margin')).toBe('Yeni kanal kur');
   expect(forChannel('Yeni video (kanal: Margin)', 'Tea (UK) $&', 'tr')).toBe('Yeni video (kanal: Tea UK $&)');
   expect(forChannel('own words', 'Tea', 'tr')).toBe('own words');
+  expect(['', null].map((none) => forChannel('Yeni kısa video (kanal: Margin): çay', none, 'tr'))).toEqual(['Yeni kısa video: çay', 'Yeni kısa video (kanal: Margin): çay']);
   expect(['Yeni video (kanal: Nutmeg & Nest) çay', 'New video (channel: Tea)', 'Yeni video'].map(channelIn)).toEqual(['Nutmeg & Nest', 'Tea', null]);
 });
 
