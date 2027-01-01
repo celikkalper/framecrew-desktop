@@ -52,6 +52,7 @@ export function showMessage(parent: BaseWindow, options: MessageOptions, ok: str
       window.setBounds({ x: within(around.x + (around.width - width) / 2, area.x, area.width - width), y: within(around.y + (around.height - height) / 2, area.y, area.height - height), width, height });
       window.show();
       window.focus();
+      // A Mac takes its title bar (28 to 32 pixels) off the height while it opens a window above another.
       if (window.getSize()[1] !== height) window.setSize(width, height);
     });
     window.webContents.once('render-process-gone', useSystem);
