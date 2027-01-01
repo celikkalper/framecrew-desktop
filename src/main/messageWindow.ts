@@ -47,8 +47,12 @@ export function showMessage(parent: BaseWindow, options: MessageOptions, ok: str
       const area = above ? screen.getDisplayMatching(around).workArea : around;
       const height = Math.min(Math.ceil(pixels), area.height - 40);
       const within = (value: number, start: number, room: number) => Math.round(Math.max(start, Math.min(value, start + room)));
+      // Once it is on the screen only its height follows: a Mac hangs it from the top of the window itself.
+      if (window.isVisible()) { if (window.getSize()[1] !== height) window.setSize(width, height); return; }
       window.setBounds({ x: within(around.x + (around.width - width) / 2, area.x, area.width - width), y: within(around.y + (around.height - height) / 2, area.y, area.height - height), width, height });
-      if (!window.isVisible()) { window.show(); window.focus(); }
+      window.show();
+      window.focus();
+      if (window.getSize()[1] !== height) window.setSize(width, height);
     });
     window.webContents.once('render-process-gone', useSystem);
     window.on('closed', () => finish(message.cancelId));

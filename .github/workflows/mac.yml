@@ -41,6 +41,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run installer:mac
+      - run: node test/messageSize.mjs
       - run: git clone --quiet --branch main https://github.com/celikkalper/framecrew.git "$RUNNER_TEMP/framecrew"
       - run: npm run smoke:mac -- "dist/${{ matrix.app }}/FrameCrew Desktop.app" "$RUNNER_TEMP/framecrew"
       - uses: actions/upload-artifact@v7
