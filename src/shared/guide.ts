@@ -9,34 +9,64 @@ export const guide: GuideTopic[] = [
     'Üst sıradaki **Sohbet** düğmesine bas, **Claude Code** ya da **Antigravity**\'yi seç.',
     '**Yeni sohbet**\'e bas. İlk seferde araç giriş ister; tarayıcıda kendi hesabınla onayla.',
     'Alttaki kutuya ne istediğini yaz, **Gönder**\'e bas. Hazır işler **Tüm komutlar** listesindedir.',
+    'Sohbet, ofis ekranında açık olan kanalla başlar. Hiçbir kanala bağlı olmasın istersen önce sol üstten **Kanal seçilmedi**\'yi seç.',
     'Araç bir şey sorarsa **↑ ↓** ile seçeneğe gel, **Seç**\'e bas.',
   ], [
     'Press **Chat** in the top row and choose **Claude Code** or **Antigravity**.',
     'Press **New chat**. The first time the tool asks you to sign in; confirm in the browser with your own account.',
     'Write what you want in the box below and press **Send**. Ready-made jobs are under **All commands**.',
+    'A chat begins with the channel that is open on the office screen. To keep it free of any channel, first choose **No channel selected** at the top left.',
     'When the tool asks something, go to the option with **↑ ↓** and press **Choose**.',
   ]),
   topic('channel', 'Kanal kurma ya da var olanı ekleme', 'Set up a channel or add one you have', [
     'Yeni kanal için sohbete **Yeni kanal kur** yaz: niş, isim, marka ve ilk fikirler sırayla gelir.',
+    'En kısa yol sağ tık: **Kanal seçilmedi**\'ye sağ tıklayınca yeni kanal, Instagram ya da TikTok kurulur; bir kanala sağ tıklayınca o kanalda eksik olan yerler çıkar. Komut kutuya yazılır, **Gönder**\'e sen basarsın.',
     'YouTube\'da kanalın varsa **Mevcut kanalı bağla** yaz ve bağlantısını ver.',
     'Yalnızca Instagram için **Instagram\'ı kur**, TikTok için **TikTok\'u kur** yaz. Önce nişe bakmak için **Instagram niş araştırması** ya da **TikTok niş araştırması**.',
   ], [
     'For a new channel write **New channel** in the chat: niche, name, brand and the first ideas come one after another.',
+    'The shortest way is a right click: on **No channel selected** for a new channel, Instagram or TikTok; on a channel for the places it does not have yet. The command is put into the box, you press **Send**.',
     'If you have a channel on YouTube, write **Connect existing channel** and give its link.',
     'For Instagram alone write **Set up Instagram**, for TikTok **Set up TikTok**. To look at the niche first: **Instagram niche research** or **TikTok niche research**.',
   ]),
   topic('video', 'Video yapma', 'Make a video', [
     'Ofis ekranında kanalı seç, sohbete **Yeni video** yaz.',
-    'Fikri, senaryoyu ve üretimi sırayla onayla. Kredi harcayan işler üretim onayından sonra başlar.',
-    'Bitmiş videoyu izle; beğenmediğin yeri sohbete yaz, düzeltilsin.',
+    'Fikri onayla. Senaryo kartında üç açılıştan birini seçip senaryoyu onayla, sonra üretimi onayla. Kredi harcayan işler üretim onayından sonra başlar.',
+    'Seslendirme senaryoyla karşılaştırılır; eksik ya da tekrar eden cümle bulunursa sana söylenir. Tablo, grafik ve sayılar söylendikleri anda ekrana gelir.',
+    'Taslağı sesiyle izle; beğenmediğin yeri yaz, düzeltilsin. Beğenince **Son render boyutu** ve **Render hızı** seçip onayla: **sakin** hızda bilgisayarı kullanmaya devam edebilirsin.',
     'Kısa video için **Yeni kısa video:** yazıp konuyu ekle. Bitmiş bir videodan kısa çıkarmak için **Videodan kısalar** yaz.',
     'Yarım kalan işi **Devam et** sürdürür.',
   ], [
     'Choose the channel on the office screen and write **New video** in the chat.',
-    'Approve the idea, the script and the production in turn. Work that costs credits starts after the production approval.',
-    'Watch the finished video; write in the chat what you do not like and it is changed.',
+    'Approve the idea. On the script card choose one of three openings and approve the script, then the production. Work that costs credits starts after the production approval.',
+    'The narration is compared with the script, and you are told of sentences left out or said twice. Tables, charts and numbers come on the screen when they are said.',
+    'Watch the draft with its sound; write what you do not like and it is changed. When you like it, choose **Size of the final render** and **Render speed** and approve: with the **calm** speed you can go on using the computer.',
     'For a short video write **New short:** and add the topic. To cut Shorts from a finished video write **Shorts from video**.',
     '**Continue** goes on with a job that stopped.',
+  ]),
+  topic('social', 'Instagram ve TikTok\'u kullanma', 'Use Instagram and TikTok', [
+    'Hem YouTube\'u hem sosyal medyası olan kanalda iki sekme çıkar: **YouTube** ve **Sosyal medya**. Her biri yalnızca kendi işlerini gösterir.',
+    'Ofisi yalnızca sosyal medya için de kullanabilirsin: yeni ofis bunu ilk açılışta sorar, sonra **Kanal seçilmedi** ekranındaki **Değiştir** ile değişir.',
+    'Yeni gönderi için **Yeni gönderi:** ya da **Yeni TikTok gönderisi:** yazıp konuyu ekle. Bitmiş videodan çıkarmak için **Videodan Instagram** ya da **Videodan TikTok** yaz.',
+    'Fikir ararken **Instagram trendleri** ya da **TikTok trendleri** yaz; nişinde şu an öne çıkanlara bakar.',
+    'Hesabın bağlıysa onayladığın Instagram gönderisini ofis saatinde paylaşır; bilgisayar ve ofis açık olmalı.',
+    'TikTok videosu onayından sonra telefonundaki TikTok gelen kutuna taslak olarak gider. Oradan açar, açıklamayı yapıştırır ve sen paylaşırsın.',
+  ], [
+    'A channel with both YouTube and social media has two tabs: **YouTube** and **Social media**. Each shows only its own jobs.',
+    'You can use the office for social media alone: a new office asks at the first start, and later **Change** on the **No channel selected** screen changes it.',
+    'For a new post write **New post:** or **New TikTok post:** and add the topic. To make them from a finished video write **Instagram from video** or **TikTok from video**.',
+    'For ideas write **Instagram trends** or **TikTok trends**; it looks at what stands out in your niche now.',
+    'With a connected account the office posts an approved Instagram post at its time; the computer and the office must be on.',
+    'After your approval a TikTok video goes to the TikTok inbox on your phone as a draft. Open it there, paste the caption and post it yourself.',
+  ]),
+  topic('photos', 'Kapakta kendi fotoğrafını kullanma', 'Use your own photo on the cover', [
+    'Üst sıradaki **klasör simgesi** ile kanalın klasörünü aç.',
+    'Kendi fotoğraflarını **photos/me**, ürününkileri **photos/products/ürün-adı** klasörüne koy. Net, iyi ışıklı ve birkaç farklı ifadeyle olsun.',
+    'Kapak bunlarla hazırlanır: ışık ve arka plan uydurulur, yüz ve ürün değişmez. Başkasının fotoğrafını yalnızca izni varsa koy.',
+  ], [
+    'Open the folder of the channel with the **folder icon** in the top row.',
+    'Put photos of yourself into **photos/me** and of a product into **photos/products/product-name**. Sharp, in good light, with a few expressions.',
+    'The cover is made with them: light and background are fitted, face and product stay as they are. Use a photo of somebody else only with their consent.',
   ]),
   topic('approvals', 'Onay verme', 'Give an approval', [
     'Onay bekleyen kanalın kenarı yanıp söner, pencere kapalıysa bildirim gelir.',
@@ -56,12 +86,16 @@ export const guide: GuideTopic[] = [
   ]),
   topic('calendar', 'Takvimi kullanma', 'Use the calendar', [
     'Üst sıradaki **Takvim**\'e bas. **Ay**, **Hafta**, **Gün** ve **Liste** arasında geçebilirsin; bir günün numarasına basınca o gün açılır.',
-    'Bir videoya basınca durumu ve bağlantıları görünür.',
+    'Bir videoya basınca durumu ve bağlantıları görünür. Yayına giren video hâlâ eski durumda duruyorsa **YouTube\'dan yenile**\'ye bas ya da videoyu açıp yayında olarak işaretle.',
+    'Günü geçmiş bir fikri silmek için üstüne, sonra **Fikri sil**\'e bas.',
     'Boş yayın günlerini doldurmak için sohbete **Kanal planı** yaz.',
+    '**Takvim** ve **İstatistik** düğmelerine ikinci kez basınca önceki ekrana dönersin.',
   ], [
     'Press **Calendar** in the top row. You can switch between **Month**, **Week**, **Day** and **List**; the number of a day opens that day.',
-    'Press a video to see its state and its links.',
+    'Press a video to see its state and its links. If one that is public still shows its old state, press **Refresh from YouTube**, or open it and mark it as public.',
+    'To delete an idea whose day has passed, press it and then **Delete idea**.',
     'To fill the free publish days write **Channel plan** in the chat.',
+    'A second press on **Calendar** or **Statistics** takes you back to what was open before.',
   ]),
   topic('accounts', 'YouTube, Instagram ve TikTok bağlama', 'Connect YouTube, Instagram and TikTok', [
     'Sohbete **YouTube\'u bağla**, **Instagram\'ı bağla** ya da **TikTok\'u bağla** yaz ve kanalı söyle.',
@@ -85,10 +119,12 @@ export const guide: GuideTopic[] = [
     'Sol üstteki kanal adına basınca bütün kanallar açılır; aramaya adını yazabilirsin.',
     'Kaldırmak için kanala sağ tıkla, **Kanalı kaldır**\'a bas. Dosyaları silinmez.',
     'Geri almak ya da tamamen silmek için **Ayarlar → Genel → Kaldırılan kanallar**\'a gel.',
+    'Kanalı başka bilgisayara taşımak için iki ofisi de kapat ve kanalın klasörünü oradaki **workspace/channels** içine kopyala; işleri, istatistikleri ve takvimi birlikte gelir. YouTube, Instagram ve TikTok girişini orada yeniden yaparsın.',
   ], [
     'Press the name of the channel at the top left to see all channels; you can search by name.',
     'To remove one, right-click it and press **Remove channel**. Its files are kept.',
     'To put it back or delete it for good go to **Settings → General → Removed channels**.',
+    'To move a channel to another computer, close both offices and copy its folder into **workspace/channels** there; its jobs, statistics and calendar come along. Sign in to YouTube, Instagram and TikTok again on that computer.',
   ]),
   topic('rules', 'Ajanlara kural ve master prompt verme', 'Give the agents rules and a master prompt', [
     '**Ayarlar → Kurallar**\'da bütün ajanlara ya da tek bir ajana kendi kuralını yaz, **Kaydet**\'e bas.',
@@ -105,6 +141,22 @@ export const guide: GuideTopic[] = [
     'Under **Settings → General → Offices** add one you have with **Add office folder**, or download a new one with **Set up new office**.',
     'To switch to another office press **Show** beside it.',
     'If the text is small, **+** in the same part enlarges the office screen.',
+  ]),
+  topic('look', 'Tema ve yazı tipi seçme', 'Choose a theme and font', [
+    '**Ayarlar → Genel → Görünüm**\'de **Açık**, **Koyu** ya da **Saate göre**\'yi seç.',
+    'Aynı yerdeki **Hazır temalar**\'dan birine bas; renkler ve yazı tipi ofiste ve uygulamada birlikte değişir.',
+  ], [
+    'Under **Settings → General → Appearance** choose **Light**, **Dark** or **By the clock**.',
+    'Press one of the **Ready themes** in the same place; colours and font change in the office and the app together.',
+  ]),
+  topic('vault', 'Obsidian\'a yedekleme', 'Back up to Obsidian', [
+    '**Ayarlar → Genel → Obsidian**\'da **Kasa seç**\'e bas ve kasanın klasörünü göster.',
+    'Kanal notların, takvimin, istatistiklerin ve kendi kuralların ofis açıkken iki dakikada bir eşitlenir.',
+    'Videolar ve resimler kasaya girmez; onları yedeklemek için **workspace** klasörünü kopyala.',
+  ], [
+    'Under **Settings → General → Obsidian** press **Choose vault** and show the folder of your vault.',
+    'Your channel notes, calendar, statistics and own rules are kept in step every two minutes while the office is open.',
+    'Videos and pictures do not go into the vault; to back them up copy the folder **workspace**.',
   ]),
   topic('help', 'Güncelleme ve bir şey çalışmazsa', 'Updating, and when something does not work', [
     '**Ayarlar → Genel → Güncelle** hem ofisi hem uygulamayı yeniler. Render sürerken yapılmaz.',
