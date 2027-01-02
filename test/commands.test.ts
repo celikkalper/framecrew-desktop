@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { channelIn, commandGroups, forCard, forChannel, goOn, groupsFor, mainCommands, mainFor, setupOffice, sideFrom, withCommand } from '../src/shared/commands';
+import { channelIn, commandGroups, forCard, forChannel, goOn, groupsFor, isSetUp, mainCommands, mainFor, setUpCommand, setupOffice, setUps, sideFrom, withCommand } from '../src/shared/commands';
 
 const all = [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)];
 const of = (id: string) => [setupOffice, goOn, ...commandGroups.flatMap(({ commands }) => commands)].find((known) => known.id === id)!;
@@ -69,4 +69,12 @@ it('begins a chat of a channel card with the name of the channel', () => {
   expect(channelIn(`${draft}fikir bul`)).toBe('Nutmeg & Nest');
   expect(forChannel(draft, 'Margin', 'en')).toBe('(channel: Margin) ');
   expect(withCommand(draft, mainCommands[0]!, 'tr', 'Nutmeg & Nest')).toContain('Yeni video (kanal: Nutmeg & Nest)');
+});
+
+it('puts only known set-up commands of the office page into the box', () => {
+  expect(setUps.map((id) => setUpCommand(id).text.tr)).toEqual(['Yeni kanal kur', "YouTube'u bağla", "Instagram'ı kur", "TikTok'u kur"]);
+  expect(['instagram', 'video', 'rm -rf', '', undefined, 1].map(isSetUp)).toEqual([true, false, false, false, false, false]);
+  expect(withCommand('', setUpCommand('instagram'), 'tr', 'Tea')).toBe("Instagram'ı kur (kanal: Tea)");
+  expect(withCommand('', setUpCommand('instagram'), 'tr')).toBe("Instagram'ı kur");
+  expect(withCommand('', setUpCommand('newChannel'), 'tr')).toBe('Yeni kanal kur');
 });

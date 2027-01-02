@@ -79,6 +79,12 @@ const fits = ({ places: open, videos }: Side, { id }: Command) => {
 /** The list for what is open on the screen; without that all of it. */
 export const groupsFor = (side: Side): CommandGroup[] => commandGroups.map((group) => ({ ...group, commands: group.commands.filter((one) => fits(side, one)) })).filter(({ commands }) => commands.length);
 
+/** The commands that the office page may put into the chat's box. Nothing is sent: the user presses Send. */
+export const setUps = ['newChannel', 'youtube', 'instagram', 'tiktok'] as const;
+export type SetUp = (typeof setUps)[number];
+export const isSetUp = (value: unknown): value is SetUp => setUps.includes(value as SetUp);
+export const setUpCommand = (id: SetUp) => byId(id);
+
 /** Always in sight; the rest is in the list. */
 export const mainCommands = [video, short, goOn];
 const byId = (id: string) => commandGroups.flatMap(({ commands }) => commands).find((one) => one.id === id)!;

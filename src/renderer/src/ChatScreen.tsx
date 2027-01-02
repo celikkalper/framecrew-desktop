@@ -1,5 +1,5 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { forCard, sideFrom } from '../../shared/commands';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { forCard, setUpCommand, sideFrom, withCommand } from '../../shared/commands';
 import { chatToolNames, mostChats, type ChatInfo, type ChatToolState } from '../../shared/chat';
 import { terminalOf } from '../../shared/looks';
 import { strings, type Lang } from '../../shared/strings';
@@ -102,6 +102,7 @@ export function ChatScreen() {
   const terminal = useRef<ToolHandle>(null);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const lang = state?.lang;
+  useEffect(() => window.chat.onCommand(({ session, command, channel, lang: words }) => setDrafts((all) => ({ ...all, [session]: withCommand(all[session] ?? '', setUpCommand(command), words, channel) }))), []);
   if (!state || !lang) return null;
   const { chat } = state;
   const s = strings[lang];

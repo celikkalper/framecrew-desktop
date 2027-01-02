@@ -121,13 +121,14 @@ export function addOfficeBar() {
   };
   window.addEventListener('DOMContentLoaded', () => {
     // From office 1.39 on, each channel's card has a button for a chat, shown only where there is one.
-    document.documentElement.dataset.desktop = '';
+    // With 'commands' an office after 1.57 also shows buttons that put a command into the chat's box.
+    document.documentElement.dataset.desktop = 'commands';
     tellChannel();
     new MutationObserver(tellChannel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-channel', 'data-places'] });
   });
   document.addEventListener('click', (event) => {
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>('button[data-chat]') : null;
-    if (button && event.isTrusted) ipcRenderer.send('office:chat', button.dataset.chat);
+    if (button && event.isTrusted) ipcRenderer.send('office:chat', button.dataset.chat, button.dataset.command);
   }, true);
   void ipcRenderer.invoke('office:bar').then((first: OfficeBar | null) => {
     if (!first) return;

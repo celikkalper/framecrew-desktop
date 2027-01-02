@@ -1,4 +1,5 @@
-import type { Side } from './commands';
+import type { Lang } from './strings';
+import type { SetUp, Side } from './commands';
 
 /** The AI tools that can run in the chat panel. Their own programs do the work and the sign-in; the app only shows them. */
 export const chatTools = ['claude', 'antigravity'] as const;
@@ -50,6 +51,9 @@ export interface ChatOutput {
   seen?: boolean;
 }
 
+/** A command that a button of the office page puts into the box of a chat. */
+export interface ChatCommand { session: number; command: SetUp; channel: string | null; lang: Lang }
+
 /** What the chat page gets besides the bridge of the app's own pages. */
 export interface ChatBridge {
   attach(session: number): void;
@@ -58,4 +62,5 @@ export interface ChatBridge {
   /** The channel that a sent command named. */
   channel(session: number, channel: string): void;
   onOutput(listener: (output: ChatOutput) => void): () => void;
+  onCommand(listener: (command: ChatCommand) => void): () => void;
 }

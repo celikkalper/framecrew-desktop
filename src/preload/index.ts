@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { AppState, DesktopBridge } from '../shared/appState';
-import type { ChatBridge, ChatOutput } from '../shared/chat';
+import type { ChatBridge, ChatCommand, ChatOutput } from '../shared/chat';
 import type { MenuBridge, MenuLine } from '../shared/menu';
 import type { MessageBridge } from '../shared/message';
 import { addOfficeBar } from './officeBar';
@@ -38,6 +38,11 @@ const chat: ChatBridge = {
     const receive = (_event: unknown, output: ChatOutput) => listener(output);
     ipcRenderer.on('chat:output', receive);
     return () => { ipcRenderer.off('chat:output', receive); };
+  },
+  onCommand: (listener) => {
+    const receive = (_event: unknown, command: ChatCommand) => listener(command);
+    ipcRenderer.on('chat:command', receive);
+    return () => { ipcRenderer.off('chat:command', receive); };
   },
 };
 

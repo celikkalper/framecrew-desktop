@@ -2,8 +2,8 @@ import { Menu, Notification, app, dialog, ipcMain, shell, type BrowserWindow, ty
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { waitingUpdates, type Action, type AppState, type FolderInfo, type Requirements, type StartState } from '../shared/appState';
-import { sideFrom } from '../shared/commands';
-import { chatToolNames, chatTools, isChatFont, isChatTool, mostChats, type ChatInfo, type ChatState, type ChatTool } from '../shared/chat';
+import { isSetUp, sideFrom, type SetUp } from '../shared/commands';
+import { chatToolNames, chatTools, isChatFont, isChatTool, mostChats, type ChatCommand, type ChatInfo, type ChatState, type ChatTool } from '../shared/chat';
 import { lookOf, withPalette } from '../shared/looks';
 import { isPoint, isTheme, timeFor, type BarButton, type OfficeBar, type Point } from '../shared/officeBar';
 import { isRuleChange, type RulesAnswer } from '../shared/rules';
@@ -267,7 +267,7 @@ function run() {
   }
 
   let openingChat = false;
-  async function startChat(tool: ChatTool, resume: boolean, card: string | null = null) {
+  async function startChat(tool: ChatTool, resume: boolean, card: string | null = null, pressed = card !== null) {
     const folder = current()?.folder;
     if (busy || openingChat || !folder) return;
     openingChat = true;
@@ -277,7 +277,7 @@ function run() {
       if (!file) return refresh();
       const running = chats.all(folder, tool).filter((chat) => chat.running);
       // The last chat may be one that still runs, and two programs must not write into the same one.
-      if (card && running.length >= mostChats) { await tell({ type: 'info', message: text().chatsFull(mostChats) }); return; }
+      if (pressed && running.length >= mostChats) { await tell({ type: 'info', message: text().chatsFull(mostChats) }); return; }
       if (running.length >= mostChats || (resume && running.length)) return;
       if (setupOf(tool, folder) === 'command') {
         const { response } = await tell({ type: 'question', message: text().toolSetupTitle, detail: `${text().toolSetupText}\n\n${folder}`, buttons: [text().toolSetupYes, text().cancel], defaultId: 0, cancelId: 1 });
@@ -291,14 +291,18 @@ function run() {
     finally { openingChat = false; refresh(); }
   }
 
-  /** The button on a channel's card: the chat of that channel, or a new one. */
-  async function chatFor(name: string) {
+  /** The button on a channel's card: the chat of that channel, or a new one. Without a channel it is one in which nothing was sent yet. */
+  async function chatFor(name: string | null, command: SetUp | null = null) {
     const folder = current()?.folder;
     if (!folder) return;
     if (!settings.chatOpen) save({ chatOpen: true });
-    const open = chats.all(folder, settings.chatTool).find((chat) => chat.running && chat.channel === name);
-    if (!open) { await startChat(settings.chatTool, false, name); return; }
-    chats.show(open.id);
+    const tool = settings.chatTool;
+    const shown = chats.of(folder, tool);
+    const open = name ? chats.all(folder, tool).find((chat) => chat.running && chat.channel === name) : shown?.running && shown.fresh ? shown : undefined;
+    if (open) chats.show(open.id); else await startChat(tool, false, name, true);
+    const chat = open ?? chats.of(folder, tool);
+    // A chat that did not begin leaves the one before it, which has nothing to do with this.
+    if (command && chat?.running && (open || chat !== shown)) view.chatPage.send('chat:command', { session: chat.id, command, channel: name, lang: lang() } satisfies ChatCommand);
     refresh();
     view.chatPage.focus();
   }
@@ -659,7 +663,11 @@ function run() {
     if (folder && (channel || side.places.length)) chats.follow(folder, channel);
     refresh();
   });
-  ipcMain.on('office:chat', (event, name: unknown) => { if (fromOffice(event) && typeof name === 'string' && name) void chatFor(name.slice(0, 80)); });
+  ipcMain.on('office:chat', (event, name: unknown, command: unknown) => {
+    if (!fromOffice(event) || typeof name !== 'string') return;
+    const asked = isSetUp(command) ? command : null;
+    if (name || asked) void chatFor(name.slice(0, 80) || null, asked);
+  });
   ipcMain.on('office:placed', (event) => { if (fromOffice(event)) view.barPlaced(); });
   ipcMain.on('office:press', (event, name: unknown, at: unknown) => {
     if (fromOffice(event) && typeof name === 'string' && Object.hasOwn(presses, name) && isPoint(at)) presses[name as BarButton](at);
